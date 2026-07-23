@@ -1,0 +1,2 @@
+1|Il nome della rosa|Umberto Eco|Romanzo|1980|9780000000001|3|2|1|1
+2|Clean Code|Robert C. Martin|Informatica|2008|9780132350884|2|2|0|1
