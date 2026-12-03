@@ -10,7 +10,9 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-import main as app
+import console as app
+import main as entry
+import persistence as storage
 
 
 ROOT = Path(__file__).resolve().parent
@@ -146,10 +148,10 @@ class LibraryTests(unittest.TestCase):
     def test_missing_archive_is_empty_but_other_read_errors_are_not_hidden(self):
         with tempfile.TemporaryDirectory() as root:
             path = Path(root) / "missing.txt"
-            self.assertEqual([], app.load_archive(path, app.Loan, (int,) * 7))
+            self.assertEqual([], storage.load_archive(path, app.Loan, (int,) * 7))
             with patch.object(Path, "open", side_effect=PermissionError("denied")):
                 with self.assertRaises(PermissionError):
-                    app.load_archive(path, app.Loan, (int,) * 7)
+                    storage.load_archive(path, app.Loan, (int,) * 7)
 
     def test_malformed_archive_aborts_before_any_save(self):
         for content in (b"bad|line\n", b"\xff\n"):
@@ -157,8 +159,8 @@ class LibraryTests(unittest.TestCase):
                 with contextlib.chdir(root):
                     Path("data").mkdir()
                     Path("data/books.txt").write_bytes(content)
-                    with patch.object(app, "save_data") as save, contextlib.redirect_stderr(io.StringIO()):
-                        self.assertEqual(1, app.main())
+                    with patch.object(entry, "save_data") as save, contextlib.redirect_stderr(io.StringIO()):
+                        self.assertEqual(1, entry.main())
                     save.assert_not_called()
                     self.assertEqual(content, Path("data/books.txt").read_bytes())
 
@@ -168,7 +170,7 @@ class LibraryTests(unittest.TestCase):
             paths = [Path("data") / name for name in ("books.txt", "users.txt", "loans.txt")]
             for path in paths:
                 path.write_bytes(b"original\n")
-            original_replace = app.os.replace
+            original_replace = storage.os.replace
             calls = 0
 
             def replace(source, target):
@@ -178,8 +180,8 @@ class LibraryTests(unittest.TestCase):
                     raise PermissionError("simulated failure")
                 return original_replace(source, target)
 
-            with patch.object(app.os, "replace", side_effect=replace), contextlib.redirect_stderr(io.StringIO()):
-                self.assertFalse(app.save_data(self.books, self.users, self.loans))
+            with patch.object(storage.os, "replace", side_effect=replace), contextlib.redirect_stderr(io.StringIO()):
+                self.assertFalse(storage.save_data(self.books, self.users, self.loans))
             self.assertEqual([b"original\n"] * 3, [path.read_bytes() for path in paths])
             self.assertEqual([], list(Path("data").glob(".library-save-*")))
 
@@ -190,7 +192,7 @@ class LibraryTests(unittest.TestCase):
             path.write_bytes(b"original\n")
             self.books[0].title = "bad|title"
             with contextlib.redirect_stderr(io.StringIO()):
-                self.assertFalse(app.save_data(self.books, self.users, self.loans))
+                self.assertFalse(storage.save_data(self.books, self.users, self.loans))
             self.assertEqual(b"original\n", path.read_bytes())
 
     def test_cli_round_trip_leaves_original_archives_untouched(self):

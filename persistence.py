@@ -1,0 +1,83 @@
+import os
+import shutil
+import sys
+import tempfile
+from dataclasses import astuple
+from pathlib import Path
+
+
+DATA_DIR = Path("data")
+BOOKS_PATH = DATA_DIR / "books.txt"
+USERS_PATH = DATA_DIR / "users.txt"
+LOANS_PATH = DATA_DIR / "loans.txt"
+
+
+def load_archive(path, record_type, converters):
+    try:
+        archive = path.open(encoding="utf-8")
+    except FileNotFoundError:
+        return []
+
+    records = []
+    with archive:
+        for line_number, line in enumerate(archive, start=1):
+            if not line.strip():
+                continue
+            values = line.rstrip("\r\n").split("|")
+            if len(values) != len(converters):
+                raise ValueError(f"{path}:{line_number}: expected {len(converters)} fields, found {len(values)}")
+            try:
+                fields = [convert(value) for convert, value in zip(converters, values)]
+            except ValueError as error:
+                raise ValueError(f"{path}:{line_number}: invalid numeric field") from error
+            records.append(record_type(*fields))
+    return records
+
+
+def save_data(books, users, loans):
+    staging = None
+    replaced = []
+    preserve_backups = False
+    try:
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        staging = Path(tempfile.mkdtemp(prefix=".library-save-", dir=DATA_DIR))
+        archives = ((BOOKS_PATH, books), (USERS_PATH, users), (LOANS_PATH, loans))
+        backups = {}
+        for path, records in archives:
+            if path.exists():
+                backup = staging / (path.name + ".bak")
+                shutil.copyfile(path, backup)
+                backups[path] = backup
+            else:
+                backups[path] = None
+            with (staging / (path.name + ".new")).open("w", encoding="utf-8") as archive:
+                for record in records:
+                    values = list(map(str, astuple(record)))
+                    if any(character in value for value in values for character in "|\r\n"):
+                        raise ValueError("Invalid archive separator in record.")
+                    archive.write("|".join(values) + "\n")
+                archive.flush()
+                os.fsync(archive.fileno())
+        for path, _ in archives:
+            os.replace(staging / (path.name + ".new"), path)
+            replaced.append(path)
+    except (OSError, ValueError) as error:
+        print(f"Error while saving data: {error}", file=sys.stderr)
+        for path in reversed(replaced):
+            try:
+                backup = backups[path]
+                if backup is None:
+                    path.unlink()
+                else:
+                    os.replace(backup, path)
+            except OSError:
+                preserve_backups = True
+                print(f"Recovery failed for {path}; backup files retained in {staging}.", file=sys.stderr)
+        return False
+    finally:
+        if staging is not None and not preserve_backups:
+            try:
+                shutil.rmtree(staging)
+            except OSError:
+                print(f"Could not remove temporary save files in {staging}.", file=sys.stderr)
+    return True
