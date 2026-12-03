@@ -1,16 +1,26 @@
+"""SQLite snapshots with a transactional, one-time import of the legacy archives."""
+
 import logging
-import os
-import shutil
+import sqlite3
 import sys
-import tempfile
-from dataclasses import astuple
+from contextlib import closing
+from dataclasses import astuple, fields
 from pathlib import Path
+
+from models import Book, Loan, User
 
 
 DATA_DIR = Path("data")
+DATABASE_PATH = DATA_DIR / "library.sqlite3"
 BOOKS_PATH = DATA_DIR / "books.txt"
 USERS_PATH = DATA_DIR / "users.txt"
 LOANS_PATH = DATA_DIR / "loans.txt"
+SCHEMA_VERSION = 1
+TABLES = (
+    ("books", Book, BOOKS_PATH),
+    ("users", User, USERS_PATH),
+    ("loans", Loan, LOANS_PATH),
+)
 
 logger = logging.getLogger(__name__)
 
@@ -40,61 +50,74 @@ def load_archive(path, record_type, converters):
     return records
 
 
-def save_data(books, users, loans):
-    """Stage all files before replacement and roll back handled replacement failures.
+def _column_names(record_type):
+    return ", ".join(f'"{field.name}"' for field in fields(record_type))
 
-    Backups survive a failed rollback for manual recovery. Separate filesystem
-    replacements are not a transaction against power loss or concurrent writers.
-    """
-    staging = None
-    replaced = []
-    preserve_backups = False
+
+def _write_records(connection, collections):
+    for (table, record_type, _), records in zip(TABLES, collections):
+        connection.execute(f'DELETE FROM "{table}"')
+        placeholders = ", ".join("?" for _ in range(len(fields(record_type)) + 1))
+        connection.executemany(
+            f'INSERT INTO "{table}" (position, {_column_names(record_type)}) VALUES ({placeholders})',
+            ((position, *astuple(record)) for position, record in enumerate(records)),
+        )
+
+
+def _initialize_database(connection):
+    version = connection.execute("PRAGMA user_version").fetchone()[0]
+    if version == SCHEMA_VERSION:
+        return
+    if version != 0:
+        raise ValueError(f"Unsupported database schema version: {version}")
+
+    collections = [
+        load_archive(path, record_type, tuple(field.type for field in fields(record_type)))
+        for _, record_type, path in TABLES
+    ]
+    for table, record_type, _ in TABLES:
+        columns = ", ".join(
+            f'"{field.name}" {"INTEGER" if field.type is int else "TEXT"} NOT NULL'
+            for field in fields(record_type)
+        )
+        # Position preserves sorted lists and accepts duplicate IDs from legacy archives.
+        connection.execute(f'CREATE TABLE "{table}" (position INTEGER PRIMARY KEY, {columns})')
+    _write_records(connection, collections)
+    connection.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+    logger.info("legacy_import_staged")
+
+
+def load_data():
+    """Initialize and import atomically, then read all collections from one snapshot."""
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    with closing(sqlite3.connect(DATABASE_PATH)) as connection, connection:
+        connection.execute("BEGIN IMMEDIATE")
+        _initialize_database(connection)
+        collections = tuple(
+            [
+                record_type(*row)
+                for row in connection.execute(
+                    f'SELECT {_column_names(record_type)} FROM "{table}" ORDER BY position'
+                )
+            ]
+            for table, record_type, _ in TABLES
+        )
+    logger.info("database_loaded books=%d users=%d loans=%d", *(len(records) for records in collections))
+    return collections
+
+
+def save_data(books, users, loans):
+    """Commit all three collections together; any failure rolls back the full snapshot."""
     try:
         DATA_DIR.mkdir(parents=True, exist_ok=True)
-        staging = Path(tempfile.mkdtemp(prefix=".library-save-", dir=DATA_DIR))
-        archives = ((BOOKS_PATH, books), (USERS_PATH, users), (LOANS_PATH, loans))
-        backups = {}
-        for path, records in archives:
-            if path.exists():
-                backup = staging / (path.name + ".bak")
-                shutil.copyfile(path, backup)
-                backups[path] = backup
-            else:
-                backups[path] = None
-            with (staging / (path.name + ".new")).open("w", encoding="utf-8") as archive:
-                for record in records:
-                    values = list(map(str, astuple(record)))
-                    if any(character in value for value in values for character in "|\r\n"):
-                        raise ValueError("Invalid archive separator in record.")
-                    archive.write("|".join(values) + "\n")
-                archive.flush()
-                os.fsync(archive.fileno())
-        for path, _ in archives:
-            os.replace(staging / (path.name + ".new"), path)
-            replaced.append(path)
-    except (OSError, ValueError) as error:
-        logger.error("archive_save_failed error_type=%s", type(error).__name__)
+        with closing(sqlite3.connect(DATABASE_PATH)) as connection, connection:
+            connection.execute("BEGIN IMMEDIATE")
+            _initialize_database(connection)
+            _write_records(connection, (books, users, loans))
+    except (OSError, ValueError, OverflowError, sqlite3.Error) as error:
+        logger.error("database_save_failed error_type=%s", type(error).__name__)
         print(f"Error while saving data: {error}", file=sys.stderr)
-        for path in reversed(replaced):
-            try:
-                backup = backups[path]
-                if backup is None:
-                    path.unlink()
-                else:
-                    os.replace(backup, path)
-            except OSError:
-                preserve_backups = True
-                logger.critical("archive_recovery_failed backups_retained=true")
-                print(f"Recovery failed for {path}; backup files retained in {staging}.", file=sys.stderr)
         return False
-    finally:
-        if staging is not None and not preserve_backups:
-            try:
-                shutil.rmtree(staging)
-            except OSError:
-                logger.warning("archive_cleanup_failed")
-                print(f"Could not remove temporary save files in {staging}.", file=sys.stderr)
-    logger.info("archives_saved books=%d users=%d loans=%d", len(books), len(users), len(loans))
+    logger.info("database_saved books=%d users=%d loans=%d", len(books), len(users), len(loans))
     return True
-"""UTF-8, pipe-separated archives; conversion errors must never trigger a save."""
 
