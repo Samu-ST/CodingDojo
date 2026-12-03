@@ -47,6 +47,11 @@ class LibraryTests(unittest.TestCase):
         _, output = self.interact(app.show_menu, [], [], [], answers=["2", "6", "1", "0", "0"])
         self.assertIn("No loans", output)
 
+    def test_invalid_menu_choices_do_not_dispatch_actions(self):
+        action = unittest.mock.Mock()
+        self.interact(app.run_menu, "TEST", (("Run", action),), answers=["-1", "2", "1", "0"])
+        action.assert_called_once_with()
+
     def test_create_and_return_loan_updates_counters_once(self):
         self.interact(app.create_loan, self.books, self.users, self.loans, answers=["1", "1"])
         self.assertEqual((1, 1, 1), (self.books[0].available_copies, self.books[0].total_loans, self.users[0].total_loans))

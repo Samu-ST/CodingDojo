@@ -418,113 +418,76 @@ def show_statistics(books, users, loans):
         print(f"Most active user: {best_user.first_name} {best_user.last_name} ({best_user.total_loans} loans)")
 
 
-def show_menu(books, users, loans):
+def run_menu(title, actions, exit_label="Back"):
     while True:
-        print("\n===== LIBRARY =====")
-        print("1. Book management")
-        print("2. User management")
-        print("3. Loan management")
-        print("4. Statistics")
-        print("5. Save Data\n")
-        print("0. Exit")
-        main_choice = read_number_in_range("Choice: ", 0, 5)
+        print(f"\n===== {title} =====")
+        for number, (label, _) in enumerate(actions, start=1):
+            print(f"{number}. {label}")
+        print(f"0. {exit_label}")
+        choice = read_number_in_range("Choice: ", 0, len(actions))
+        if choice == 0:
+            return
+        actions[choice - 1][1]()
 
-        match main_choice:
-            case 1:
-                while True:
-                    print("\n===== BOOK MANAGEMENT =====")
-                    print("1. Add book")
-                    print("2. Update Book")
-                    print("3. Deactivate book")
-                    print("4. Search book")
-                    print("5. View Books")
-                    print("6. Sort by title")
-                    print("7. Sort by author")
-                    print("8. Sort by year")
-                    print("0. Back")
-                    submenu_choice = read_number_in_range("Choice: ", 0, 8)
 
-                    match submenu_choice:
-                        case 0:
-                            break
-                        case 1:
-                            add_book(books)
-                        case 2:
-                            edit_book(books)
-                        case 3:
-                            deactivate_book(books)
-                        case 4:
-                            search_books(books)
-                        case 5:
-                            list_books(books, active_only=True)
-                        case 6:
-                            books.sort(key=lambda book: book.title)
-                            print("Books sorted by title.")
-                        case 7:
-                            books.sort(key=lambda book: book.author)
-                            print("Books sorted by author.")
-                        case 8:
-                            books.sort(key=lambda book: book.year)
-                            print("Books sorted by year.")
-            case 2:
-                while True:
-                    print("\n===== USER MANAGEMENT =====")
-                    print("1. Add user")
-                    print("2. Update User")
-                    print("3. Deactivate user")
-                    print("4. Search user")
-                    print("5. View users")
-                    print("6. User loan history")
-                    print("0. Back")
-                    submenu_choice = read_number_in_range("Choice: ", 0, 6)
+def sort_books(books, field):
+    books.sort(key=lambda book: getattr(book, field))
+    print(f"Books sorted by {field}.")
 
-                    match submenu_choice:
-                        case 0:
-                            break
-                        case 1:
-                            add_user(users)
-                        case 2:
-                            edit_user(users)
-                        case 3:
-                            deactivate_user(users)
-                        case 4:
-                            search_users(users)
-                        case 5:
-                            list_users(users, active_only=True)
-                        case 6:
-                            user_id = read_positive_id("User ID: ")
-                            show_loan_history(loans, user_id)
-            case 3:
-                while True:
-                    print("\n===== LOAN MANAGEMENT =====")
-                    print("1. Create loan")
-                    print("2. Return Book")
-                    print("3. View active loans")
-                    print("4. View overdue loans")
-                    print("0. Back")
-                    submenu_choice = read_number_in_range("Choice: ", 0, 4)
 
-                    match submenu_choice:
-                        case 0:
-                            break
-                        case 1:
-                            create_loan(books, users, loans)
-                        case 2:
-                            return_loan(books, loans)
-                        case 3:
-                            list_active_loans(loans)
-                        case 4:
-                            list_overdue_loans(loans)
-            case 4:
-                show_statistics(books, users, loans)
-                input("\nPress enter to Continue...")
-            case 5:
-                if save_data(books, users, loans):
-                    print("Data saved successfully.")
-                else:
-                    print("Error while saving data.")
-            case 0:
-                return
+def show_book_menu(books):
+    run_menu("BOOK MANAGEMENT", (
+        ("Add book", lambda: add_book(books)),
+        ("Update Book", lambda: edit_book(books)),
+        ("Deactivate book", lambda: deactivate_book(books)),
+        ("Search book", lambda: search_books(books)),
+        ("View Books", lambda: list_books(books, active_only=True)),
+        ("Sort by title", lambda: sort_books(books, "title")),
+        ("Sort by author", lambda: sort_books(books, "author")),
+        ("Sort by year", lambda: sort_books(books, "year")),
+    ))
+
+
+def show_user_menu(users, loans):
+    run_menu("USER MANAGEMENT", (
+        ("Add user", lambda: add_user(users)),
+        ("Update User", lambda: edit_user(users)),
+        ("Deactivate user", lambda: deactivate_user(users)),
+        ("Search user", lambda: search_users(users)),
+        ("View users", lambda: list_users(users, active_only=True)),
+        ("User loan history", lambda: show_loan_history(loans, read_positive_id("User ID: "))),
+    ))
+
+
+def show_loan_menu(books, users, loans):
+    run_menu("LOAN MANAGEMENT", (
+        ("Create loan", lambda: create_loan(books, users, loans)),
+        ("Return Book", lambda: return_loan(books, loans)),
+        ("View active loans", lambda: list_active_loans(loans)),
+        ("View overdue loans", lambda: list_overdue_loans(loans)),
+    ))
+
+
+def statistics_with_pause(books, users, loans):
+    show_statistics(books, users, loans)
+    input("\nPress enter to Continue...")
+
+
+def save_with_notification(books, users, loans):
+    if save_data(books, users, loans):
+        print("Data saved successfully.")
+    else:
+        print("Error while saving data.")
+
+
+def show_menu(books, users, loans):
+    run_menu("LIBRARY", (
+        ("Book management", lambda: show_book_menu(books)),
+        ("User management", lambda: show_user_menu(users, loans)),
+        ("Loan management", lambda: show_loan_menu(books, users, loans)),
+        ("Statistics", lambda: statistics_with_pause(books, users, loans)),
+        ("Save Data", lambda: save_with_notification(books, users, loans)),
+    ), exit_label="Exit")
 
 
 def main():
