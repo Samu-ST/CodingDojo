@@ -460,7 +460,7 @@ def show_menu(books, users, loans):
                         case 3:
                             list_active_loans(loans)
                         case 4:
-                            pass
+                            list_overdue_loans(loans)
             case 4:
                 show_statistics(books, users, loans)
                 input("\nPress enter to Continue...")

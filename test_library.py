@@ -66,6 +66,23 @@ class LibraryTests(unittest.TestCase):
         self.interact(app.return_loan, self.books, self.loans, answers=["99"])
         self.assertEqual(before, self.books)
 
+    def test_overdue_menu_excludes_due_today_future_and_closed_loans(self):
+        today = date.today().isoformat()
+        loans = [
+            app.Loan(id=1, due_date="2000-01-01", is_active=1),
+            app.Loan(id=2, due_date=today, is_active=1),
+            app.Loan(id=3, due_date="9999-12-31", is_active=1),
+            app.Loan(id=4, due_date="2000-01-01", is_active=0),
+        ]
+        _, output = self.interact(app.show_menu, [], [], loans, answers=["3", "4", "0", "0"])
+        self.assertIn("[1]", output)
+        for excluded in (2, 3, 4):
+            self.assertNotIn(f"[{excluded}]", output)
+
+    def test_overdue_menu_reports_empty_results(self):
+        _, output = self.interact(app.show_menu, [], [], [], answers=["3", "4", "0", "0"])
+        self.assertIn("No overdue loan.", output)
+
     def test_cli_round_trip_leaves_original_archives_untouched(self):
         names = ("books.txt", "users.txt", "loans.txt")
         original = {name: (ROOT / "data" / name).read_bytes() for name in names}
