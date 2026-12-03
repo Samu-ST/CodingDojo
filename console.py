@@ -56,6 +56,7 @@ def find_by_id(records, record_id):
 
 
 def update_fields(record, fields):
+    """Collect every answer before applying edits, so interrupted input changes nothing."""
     changes = {name: read_field(prompt) for name, prompt in fields}
     for name, value in changes.items():
         if value.strip():
@@ -194,6 +195,7 @@ def list_users(users, active_only):
 
 
 def create_loan(books, users, loans):
+    """Check current eligibility; historical loan totals do not determine the user limit."""
     book_id = read_positive_id("Book ID: ")
     user_id = read_positive_id("User ID: ")
     book = find_by_id(books, book_id)
@@ -233,6 +235,7 @@ def create_loan(books, users, loans):
 
 
 def return_loan(books, loans):
+    """Close an open loan once, even if its book or user was later deactivated."""
     loan_id = read_positive_id("Loan ID to close: ")
     loan = find_by_id(loans, loan_id)
     if loan is None:
@@ -256,6 +259,7 @@ def return_loan(books, loans):
     book.available_copies += 1
     loan.return_date = date.today().isoformat()
     loan.is_active = 0
+    # Historical totals count loans created, not currently open loans.
     logger.info("loan_returned")
     print(f"Loan closed on {loan.return_date}.")
 
@@ -270,6 +274,7 @@ def list_active_loans(loans):
 
 
 def is_overdue(loan, today):
+    """Canonical ISO dates compare chronologically; a loan due today is not overdue."""
     return bool(loan.is_active) and loan.due_date < today
 
 

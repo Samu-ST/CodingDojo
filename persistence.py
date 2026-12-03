@@ -16,6 +16,7 @@ logger = logging.getLogger(__name__)
 
 
 def load_archive(path, record_type, converters):
+    """Only an absent file means an empty collection; unreadable or malformed files fail."""
     try:
         archive = path.open(encoding="utf-8")
     except FileNotFoundError:
@@ -40,6 +41,11 @@ def load_archive(path, record_type, converters):
 
 
 def save_data(books, users, loans):
+    """Stage all files before replacement and roll back handled replacement failures.
+
+    Backups survive a failed rollback for manual recovery. Separate filesystem
+    replacements are not a transaction against power loss or concurrent writers.
+    """
     staging = None
     replaced = []
     preserve_backups = False
@@ -90,3 +96,5 @@ def save_data(books, users, loans):
                 print(f"Could not remove temporary save files in {staging}.", file=sys.stderr)
     logger.info("archives_saved books=%d users=%d loans=%d", len(books), len(users), len(loans))
     return True
+"""UTF-8, pipe-separated archives; conversion errors must never trigger a save."""
+

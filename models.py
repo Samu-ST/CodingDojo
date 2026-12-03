@@ -1,3 +1,5 @@
+"""Records retain archive field order; inactive records keep their identity and history."""
+
 from dataclasses import dataclass
 
 
