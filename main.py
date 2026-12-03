@@ -48,17 +48,20 @@ class Loan:
     is_active: int = 0
 
 
-def read_field(prompt):
+def read_field(prompt, *, required=False):
     while True:
         value = input(prompt)
-        if "|" not in value:
+        if required and not value.strip():
+            print("A value is required.")
+        elif not any(character in value for character in "|\r\n"):
             return value
-        print("The | character is reserved as an archive separator.")
+        else:
+            print("Archive separators and line breaks are not allowed.")
 
 
 def read_number(prompt):
     while True:
-        text = input(prompt).lstrip()
+        text = input(prompt).strip()
         if re.fullmatch(r"[+-]?[0-9]+", text):
             try:
                 return int(text)
@@ -75,6 +78,14 @@ def read_number_in_range(prompt, minimum, maximum):
         print(f"Enter a value betwen {minimum} and {maximum}.")
 
 
+def read_id(prompt):
+    while True:
+        value = read_number(prompt)
+        if value > 0:
+            return value
+        print("ID must be positive.")
+
+
 def next_id(records):
     return max(0, max((record.id for record in records), default=0)) + 1
 
@@ -85,10 +96,10 @@ def find_by_id(records, record_id):
 
 def add_book(books):
     book = Book(id=next_id(books), is_active=1)
-    book.title = read_field("Title: ")
-    book.author = read_field("Author: ")
+    book.title = read_field("Title: ", required=True)
+    book.author = read_field("Author: ", required=True)
     book.category = read_field("Categorrry: ")
-    book.year = read_number("Year: ")
+    book.year = read_number_in_range("Year: ", 1, 9999)
     book.isbn = read_field("ISBN: ")
     book.tq = read_number_in_range("Total quantity: ", 1, 1000000)
     book.aq = book.tq
@@ -98,25 +109,22 @@ def add_book(books):
 
 
 def edit_book(books):
-    book_id = read_number("Book ID to update: ")
+    book_id = read_id("Book ID to update: ")
     book = find_by_id(books, book_id)
     if book is None:
         print(f"Book {book_id} not found.")
         return
 
     title = read_field("New title (blank   to keep current): ")
+    author = read_field("New author (blank to keep current): ")
+    category = read_field("New category (blank to keep current): ")
+    isbn = read_field("New ISBN (blank to      keep current): ")
     if title.strip():
         book.title = title
-
-    author = read_field("New author (blank to keep current): ")
     if author.strip():
         book.author = author
-
-    category = read_field("New category (blank to keep current): ")
     if category.strip():
         book.category = category
-
-    isbn = read_field("New ISBN (blank to      keep current): ")
     if isbn.strip():
         book.isbn = isbn
 
@@ -124,7 +132,7 @@ def edit_book(books):
 
 
 def deactivate_book(books):
-    book_id = read_number("Book ID to deactivate: ")
+    book_id = read_id("Book ID to deactivate: ")
     book = find_by_id(books, book_id)
     if book is None:
         print(f"Book {book_id} not found.")
@@ -162,8 +170,8 @@ def list_books(books, active_only):
 
 def add_user(users):
     user = User(id=next_id(users), is_active=1)
-    user.first_name = read_field("First: ")
-    user.last_name = read_field("Last name: ")
+    user.first_name = read_field("First: ", required=True)
+    user.last_name = read_field("Last name: ", required=True)
     user.phone = read_field("Phone: ")
     user.email = read_field("Email: ")
     user.max_loans = read_number_in_range("Maximum active loans: ", 1, 20)
@@ -173,25 +181,22 @@ def add_user(users):
 
 
 def edit_user(users):
-    user_id = read_number("User ID to update: ")
+    user_id = read_id("User ID to update: ")
     user = find_by_id(users, user_id)
     if user is None:
         print(f"User {user_id} not found.")
         return
 
     first_name = read_field("New first name (blank to keep current): ")
+    last_name = read_field("New last name (blank to keep current): ")
+    phone = read_field("New phone (blank to keep current): ")
+    email = read_field("New email (blank to keep current): ")
     if first_name.strip():
         user.first_name = first_name
-
-    last_name = read_field("New last name (blank to keep current): ")
     if last_name.strip():
         user.last_name = last_name
-
-    phone = read_field("New phone (blank to keep current): ")
     if phone.strip():
         user.phone = phone
-
-    email = read_field("New email (blank to keep current): ")
     if email.strip():
         user.email = email
 
@@ -199,7 +204,7 @@ def edit_user(users):
 
 
 def deactivate_user(users):
-    user_id = read_number("User ID to deactivate: ")
+    user_id = read_id("User ID to deactivate: ")
     user = find_by_id(users, user_id)
     if user is None:
         print(f"User {user_id} not found.")
@@ -235,12 +240,21 @@ def list_users(users, active_only):
 
 
 def create_loan(books, users, loans):
-    book_id = read_number("Book ID: ")
-    user_id = read_number("User ID: ")
+    book_id = read_id("Book ID: ")
+    user_id = read_id("User ID: ")
     book = find_by_id(books, book_id)
     user = find_by_id(users, user_id)
     if book is None or user is None:
         print("Book or user not found.")
+        return
+    if not book.is_active or not user.is_active:
+        print("Book and user must be active.")
+        return
+    if book.aq <= 0:
+        print("No available copies.")
+        return
+    if sum(loan.user_id == user_id and bool(loan.is_active) for loan in loans) >= user.max_loans:
+        print("User loan limit reached.")
         return
 
     today = date.today()
@@ -260,7 +274,7 @@ def create_loan(books, users, loans):
 
 
 def return_loan(books, loans):
-    loan_id = read_number("Loan ID to close: ")
+    loan_id = read_id("Loan ID to close: ")
     loan = find_by_id(loans, loan_id)
     if loan is None:
         print(f"Loan {loan_id} not found.")
@@ -271,6 +285,9 @@ def return_loan(books, loans):
     book = find_by_id(books, loan.book_id)
     if book is None:
         print(f"Book {loan.book_id} not found.")
+        return
+    if book.aq >= book.tq:
+        print("Invalid book availability; return cancelled.")
         return
 
     book.aq += 1
@@ -438,7 +455,7 @@ def show_menu(books, users, loans):
                         case 5:
                             list_users(users, active_only=True)
                         case 6:
-                            user_id = read_number("User ID: ")
+                            user_id = read_id("User ID: ")
                             show_loan_history(loans, user_id)
             case 3:
                 while True:

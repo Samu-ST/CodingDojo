@@ -83,6 +83,52 @@ class LibraryTests(unittest.TestCase):
         _, output = self.interact(app.show_menu, [], [], [], answers=["3", "4", "0", "0"])
         self.assertIn("No overdue loan.", output)
 
+    def test_invalid_loan_requests_do_not_mutate_any_collection(self):
+        for condition in ("unknown_book", "unknown_user", "inactive_book", "inactive_user", "unavailable", "limit"):
+            with self.subTest(condition=condition):
+                books, users, loans = deepcopy((self.books, self.users, self.loans))
+                answers = ["1", "1"]
+                if condition == "unknown_book":
+                    answers[0] = "99"
+                elif condition == "unknown_user":
+                    answers[1] = "99"
+                elif condition == "inactive_book":
+                    books[0].is_active = 0
+                elif condition == "inactive_user":
+                    users[0].is_active = 0
+                elif condition == "unavailable":
+                    books[0].aq = 0
+                else:
+                    loans.extend(app.Loan(user_id=1, is_active=1) for _ in range(2))
+                before = deepcopy((books, users, loans))
+                self.interact(app.create_loan, books, users, loans, answers=answers)
+                self.assertEqual(before, (books, users, loans))
+
+    def test_input_validation_reprompts_without_partial_additions(self):
+        self.interact(
+            app.add_book, self.books,
+            answers=[" ", "Title", "Author", "", "0", "10000", "2020", "", "0", "2"],
+        )
+        self.assertEqual(2, len(self.books))
+        self.assertEqual((2020, 2), (self.books[-1].year, self.books[-1].tq))
+        value, _ = self.interact(app.read_id, "", answers=["bad", "-1", "0", " 2 "])
+        self.assertEqual(2, value)
+        value, _ = self.interact(app.read_field, "", answers=["bad|field", "line\nbreak", "ok"])
+        self.assertEqual("ok", value)
+
+    def test_interrupted_edit_preserves_the_original_record(self):
+        original = deepcopy(self.books)
+        with patch("builtins.input", side_effect=["1", "New title", EOFError()]):
+            with self.assertRaises(EOFError):
+                app.edit_book(self.books)
+        self.assertEqual(original, self.books)
+
+    def test_return_of_deactivated_book_is_allowed(self):
+        self.interact(app.create_loan, self.books, self.users, self.loans, answers=["1", "1"])
+        self.books[0].is_active = 0
+        self.interact(app.return_loan, self.books, self.loans, answers=["1"])
+        self.assertEqual(2, self.books[0].aq)
+
     def test_cli_round_trip_leaves_original_archives_untouched(self):
         names = ("books.txt", "users.txt", "loans.txt")
         original = {name: (ROOT / "data" / name).read_bytes() for name in names}
