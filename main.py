@@ -97,6 +97,13 @@ def find_by_id(records, record_id):
     return next((record for record in records if record.id == record_id), None)
 
 
+def update_fields(record, fields):
+    changes = {name: read_field(prompt) for name, prompt in fields}
+    for name, value in changes.items():
+        if value.strip():
+            setattr(record, name, value)
+
+
 def add_book(books):
     book = Book(id=next_record_id(books), is_active=1)
     book.title = read_field("Title: ", required=True)
@@ -118,19 +125,12 @@ def edit_book(books):
         print(f"Book {book_id} not found.")
         return
 
-    title = read_field("New title (blank to keep current): ")
-    author = read_field("New author (blank to keep current): ")
-    category = read_field("New category (blank to keep current): ")
-    isbn = read_field("New ISBN (blank to keep current): ")
-    if title.strip():
-        book.title = title
-    if author.strip():
-        book.author = author
-    if category.strip():
-        book.category = category
-    if isbn.strip():
-        book.isbn = isbn
-
+    update_fields(book, (
+        ("title", "New title (blank to keep current): "),
+        ("author", "New author (blank to keep current): "),
+        ("category", "New category (blank to keep current): "),
+        ("isbn", "New ISBN (blank to keep current): "),
+    ))
     print("Book updated.")
 
 
@@ -190,19 +190,12 @@ def edit_user(users):
         print(f"User {user_id} not found.")
         return
 
-    first_name = read_field("New first name (blank to keep current): ")
-    last_name = read_field("New last name (blank to keep current): ")
-    phone = read_field("New phone (blank to keep current): ")
-    email = read_field("New email (blank to keep current): ")
-    if first_name.strip():
-        user.first_name = first_name
-    if last_name.strip():
-        user.last_name = last_name
-    if phone.strip():
-        user.phone = phone
-    if email.strip():
-        user.email = email
-
+    update_fields(user, (
+        ("first_name", "New first name (blank to keep current): "),
+        ("last_name", "New last name (blank to keep current): "),
+        ("phone", "New phone (blank to keep current): "),
+        ("email", "New email (blank to keep current): "),
+    ))
     print("User updated.")
 
 
@@ -308,9 +301,13 @@ def list_active_loans(loans):
         print("No active loan.")
 
 
+def is_overdue(loan, today):
+    return bool(loan.is_active) and loan.due_date < today
+
+
 def list_overdue_loans(loans):
     today = date.today().isoformat()
-    overdue_loans = [loan for loan in loans if loan.is_active and loan.due_date < today]
+    overdue_loans = [loan for loan in loans if is_overdue(loan, today)]
     for loan in overdue_loans:
         print(f"[{loan.id}] User {loan.user_id} | Book {loan.book_id} | overdue on {loan.due_date}")
 
@@ -378,7 +375,7 @@ def save_data(books, users, loans):
         for path, _ in archives:
             os.replace(staging / (path.name + ".new"), path)
             replaced.append(path)
-    except (OSError, ValueError, UnicodeError) as error:
+    except (OSError, ValueError) as error:
         print(f"Error while saving data: {error}", file=sys.stderr)
         for path in reversed(replaced):
             try:
@@ -405,7 +402,7 @@ def show_statistics(books, users, loans):
     active_users = [user for user in users if user.is_active]
     active_loans = [loan for loan in loans if loan.is_active]
     today = date.today().isoformat()
-    overdue = sum(loan.due_date < today for loan in active_loans)
+    overdue = sum(is_overdue(loan, today) for loan in loans)
     best_book = max(active_books, key=lambda book: book.total_loans, default=None)
     best_user = max(active_users, key=lambda user: user.total_loans, default=None)
 

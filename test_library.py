@@ -123,6 +123,15 @@ class LibraryTests(unittest.TestCase):
                 app.edit_book(self.books)
         self.assertEqual(original, self.books)
 
+    def test_user_edit_keeps_blank_fields_and_is_not_partial_on_eof(self):
+        self.interact(app.edit_user, self.users, answers=["1", "   ", "Last", "", ""])
+        self.assertEqual(("Reader", "Last"), (self.users[0].first_name, self.users[0].last_name))
+        before = deepcopy(self.users)
+        with patch("builtins.input", side_effect=["1", "Changed", EOFError()]):
+            with self.assertRaises(EOFError):
+                app.edit_user(self.users)
+        self.assertEqual(before, self.users)
+
     def test_return_of_deactivated_book_is_allowed(self):
         self.interact(app.create_loan, self.books, self.users, self.loans, answers=["1", "1"])
         self.books[0].is_active = 0
