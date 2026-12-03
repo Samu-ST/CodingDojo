@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block title %}{{ name|capitalize }} · Banco biblioteca{% endblock %}
+{% block scripts %}{% if name == 'catalogo' %}<script src="{{ url_for('static', filename='catalog.js') }}" defer></script>{% endif %}{% endblock %}
 {% block content %}
 {% if name == 'prestiti' %}
 <div class="page-heading"><div><h1>Banco prestiti</h1><p>Registra un movimento e controlla le scadenze.</p></div><div class="date-block"><span>Oggi</span><strong>{{ today }}</strong></div></div>
@@ -31,7 +32,24 @@
 <div class="page-heading"><div><h1>Catalogo</h1><p>Libri attivi, copie e disponibilità.</p></div><a class="button primary" href="{{ url_for('edit', kind='libro') }}">Aggiungi libro <span aria-hidden="true">＋</span></a></div>
 <form class="toolbar" method="get"><label class="search">Cerca nel catalogo<input name="q" value="{{ query }}" placeholder="Titolo, autore o categoria"></label><label>Ordina per<select name="ordine"><option value="title" {{ 'selected' if order == 'title' }}>Titolo</option><option value="author" {{ 'selected' if order == 'author' }}>Autore</option><option value="year" {{ 'selected' if order == 'year' }}>Anno</option></select></label><button class="button quiet">Cerca</button></form>
 <div class="list"><div class="list-caption">{{ visible_books|length }} libri trovati</div>
-{% for book in visible_books %}<article class="catalog-row"><div class="row-index">#{{ book.id }}</div><div class="row-main"><h2>{{ book.title }}</h2><p>{{ book.author }}{% if book.category %} · {{ book.category }}{% endif %} · {{ book.year }}</p><small>ISBN {{ book.isbn or 'non indicato' }}</small></div><div class="availability"><strong>{{ book.available_copies }}<span> / {{ book.total_copies }}</span></strong><small>copie disponibili</small></div><div class="actions"><a href="{{ url_for('edit', kind='libro', record_id=book.id) }}">Modifica</a><form method="post" action="{{ url_for('deactivate', kind='libro', record_id=book.id) }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="text-button">Disattiva</button></form></div></article>{% else %}<div class="empty"><h2>Nessun libro trovato</h2><p>Prova un'altra ricerca o aggiungi un libro al catalogo.</p></div>{% endfor %}</div>
+{% for book in visible_books %}
+{% set edition = editions.get(normalize_isbn(book.isbn)) %}
+<article class="catalog-row book-row">
+  <div class="row-index">#{{ book.id }}</div>
+  <div class="book-cover{% if not edition %} is-missing{% endif %}">
+    {% if edition %}<img src="{{ edition.cover_url }}" alt="Copertina di {{ edition.title }}, edizione {{ edition.publisher }} {{ edition.year }}" width="72" height="104" loading="lazy" decoding="async" referrerpolicy="no-referrer">{% endif %}
+    <span class="cover-fallback"{% if edition %} hidden{% endif %}>Copertina<br>non disponibile</span>
+  </div>
+  <div class="row-main">
+    <h2>{{ book.title }}</h2>
+    <p>{{ book.author }}{% if book.category %} · {{ book.category }}{% endif %} · {{ book.year }}</p>
+    <small>ISBN {{ book.isbn or 'non indicato' }}</small>
+    {% if edition %}<small class="edition-source">{{ edition.publisher }} · <a href="{{ edition.edition_url }}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Edizione e copertina: Open Library<span class="sr-only"> (nuova scheda)</span></a></small>{% endif %}
+  </div>
+  <div class="availability"><strong>{{ book.available_copies }}<span> / {{ book.total_copies }}</span></strong><small>copie disponibili</small></div>
+  <div class="actions"><a href="{{ url_for('edit', kind='libro', record_id=book.id) }}">Modifica</a><form method="post" action="{{ url_for('deactivate', kind='libro', record_id=book.id) }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="text-button">Disattiva</button></form></div>
+</article>
+{% else %}<div class="empty"><h2>Nessun libro trovato</h2><p>Prova un'altra ricerca o aggiungi un libro al catalogo.</p></div>{% endfor %}</div>
 {% elif name == 'utenti' %}
 <div class="page-heading"><div><h1>Utenti</h1><p>Persone iscritte e storico dei prestiti.</p></div><a class="button primary" href="{{ url_for('edit', kind='utente') }}">Aggiungi utente <span aria-hidden="true">＋</span></a></div>
 <form class="toolbar" method="get"><label class="search">Cerca un utente<input name="q" value="{{ query }}" placeholder="Nome, cognome o email"></label><button class="button quiet">Cerca</button></form>

@@ -1,13 +1,17 @@
+import json
 import sqlite3
 import tempfile
 import threading
 import unittest
+from copy import deepcopy
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest.mock import patch
 
 import persistence
 import web
+import catalog
+from models import Book
 
 
 class WebTests(unittest.TestCase):
@@ -131,6 +135,56 @@ class WebTests(unittest.TestCase):
         self.make_records()
         for path in ("/catalogo?ordine=year", "/utente/1/storico", "/libro/1/modifica", "/utente/1/modifica", "/statistiche"):
             self.assertEqual(200, self.client.get(path).status_code, path)
+
+    def test_seed_is_repeatable_and_preserves_books_users_and_loans(self):
+        self.make_records()
+        self.post("/prestito/nuovo", book_id="1", user_id="1")
+        before = persistence.load_data()
+        count = len(catalog.load_editions())
+        self.assertEqual(count, catalog.import_books())
+        after = persistence.load_data()
+        self.assertEqual(before[0], after[0][:len(before[0])])
+        self.assertEqual(before[1:], after[1:])
+        self.assertEqual(len(after[0]), len({book.id for book in after[0]}))
+        self.assertEqual(0, catalog.import_books())
+        self.assertEqual(after, persistence.load_data())
+
+    def test_seed_skips_existing_formatted_isbn_without_reactivating_or_overwriting(self):
+        edition = next(iter(catalog.load_editions().values()))
+        isbn = edition["isbn"]
+        record = Book(id=99, title="Personalizzato", isbn=isbn[:3] + "-" + isbn[3:], total_copies=9)
+        persistence.update_data(lambda books, users, loans: books.append(record))
+        catalog.import_books()
+        books, _, _ = persistence.load_data()
+        self.assertEqual(record, books[0])
+        self.assertEqual(100, books[1].id)
+        with self.assertRaises(ValueError):
+            catalog.import_books(0)
+        self.assertEqual(books, persistence.load_data()[0])
+
+    def test_catalog_renders_verified_covers_and_an_honest_fallback(self):
+        self.make_records()
+        catalog.import_books()
+        result = self.client.get("/catalogo")
+        html = result.get_data(as_text=True)
+        count = len(catalog.load_editions())
+        self.assertEqual(count, html.count('loading="lazy"'))
+        self.assertIn('referrerpolicy="no-referrer"', html)
+        self.assertIn("Edizione e copertina: Open Library", html)
+        self.assertIn('class="book-cover is-missing"', html)
+        self.assertIn("Copertina<br>non disponibile", html)
+        self.assertIn("img-src 'self' https://covers.openlibrary.org https://archive.org https://*.archive.org;", result.headers["Content-Security-Policy"])
+
+    def test_isbn_identity_and_cover_provider_are_validated(self):
+        self.assertEqual("9780141439518", catalog.normalize_isbn("0-14-143951-3"))
+        for value in ("", "001", "9780141439519", "０１４１４３９５１３"):
+            self.assertIsNone(catalog.normalize_isbn(value))
+        record = deepcopy(next(iter(catalog.load_editions().values())))
+        record["cover_url"] = "https://example.com/image.jpg"
+        path = Path(self.temp.name) / "manifest.json"
+        path.write_text(json.dumps([record]), encoding="utf-8")
+        with self.assertRaises(ValueError):
+            catalog.load_editions(path)
 
 
 if __name__ == "__main__":

@@ -12,6 +12,8 @@ python main.py
 
 Il percorso `data` è relativo alla directory corrente: avviare il comando da un'altra cartella usa un altro database. Usare una sola istanza per cartella dati: i salvataggi sono transazionali, ma ogni istanza lavora su una copia in memoria e potrebbe sovrascrivere gli aggiornamenti di un'altra.
 
+Digitare il numero della voce desiderata e premere Invio. I menu accettano anche gli estremi: `0` torna al menu precedente oppure esce dal menu principale. Scegliere `5` nel menu principale per salvare senza uscire.
+
 ### Interfaccia web
 
 Installare Flask e avviare il server locale dalla radice:
@@ -25,7 +27,22 @@ Aprire `http://127.0.0.1:5000`. Il server ascolta solo sull'interfaccia locale, 
 
 Le richieste web di modifica leggono e scrivono sotto lo stesso lock SQLite, evitando sovrascritture tra operazioni web concorrenti. **Non usare contemporaneamente CLI e web sullo stesso database:** la CLI mantiene una propria copia in memoria e un suo successivo salvataggio può sovrascrivere le modifiche web. Chiudere la CLI prima di usare il web e viceversa. Riavviare il web invalida i moduli aperti: ricaricare la pagina prima di inviarli.
 
-Digitare il numero della voce desiderata e premere Invio. I menu accettano anche gli estremi: `0` torna al menu precedente oppure esce dal menu principale. Scegliere `5` nel menu principale per salvare senza uscire.
+### Catalogo di esempio e copertine
+
+`catalog_books.json` raccoglie 30 edizioni italiane di opere note: titolo, autore, categoria redazionale, anno dell'edizione, ISBN, editore e collegamenti alle schede bibliografiche e alle immagini di Open Library. La data di verifica e le dimensioni delle immagini sono registrate nel manifest. L'anno si riferisce all'edizione selezionata, non alla prima pubblicazione dell'opera.
+
+L'importazione è **esplicita**, mai eseguita all'avvio:
+
+```shell
+python catalog.py
+python catalog.py --data-dir "percorso\cartella\data" --copies 3
+```
+
+Il primo comando usa `data` nella directory corrente. Ogni nuovo titolo riceve tre copie dimostrative disponibili, contatori storici a zero e un ID libero. Gli ISBN già presenti, anche scritti con spazi o trattini o nella forma ISBN-10 equivalente, vengono saltati senza sovrascrivere dati, riattivare libri o modificare utenti e prestiti. Ripetere il comando non duplica i libri; l'intera importazione avviene nella stessa transazione SQLite.
+
+Il catalogo web mostra le copertine accanto al numero del libro. Sono immagini delle edizioni collegate dal manifest, non illustrazioni generate; i diritti restano ai rispettivi titolari. Il collegamento «Edizione e copertina: Open Library» permette di controllare la fonte. Nessuna immagine binaria è inclusa nel repository.
+
+Il browser carica le immagini del provider autorizzato `covers.openlibrary.org` e dei suoi mirror ufficiali Internet Archive (`archive.org` e `*.archive.org`), senza referrer e con caricamento differito. Il collegamento diretto segue le [linee guida della Covers API](https://openlibrary.org/dev/docs/api/covers). Le richieste richiedono internet e rendono visibili al provider l'indirizzo IP e le normali informazioni di connessione del browser, non i dati degli utenti della biblioteca. Il server non esegue ricerche esterne né scarica URL inseriti nei form. Per ISBN non presenti nel manifest o immagini non raggiungibili compare «Copertina non disponibile». I libri aggiunti manualmente continuano a funzionare anche senza immagine; un ISBN riconosciuto riutilizza la copertina verificata.
 
 ## Avvio e menu
 
@@ -93,6 +110,7 @@ Per una copia di sicurezza semplice, chiudere il programma e copiare il database
 | `test_library.py` | Test automatici tramite `unittest`, senza librerie esterne. |
 | `web.py`, `templates/`, `static/` | Interfaccia web locale, form protetti e operazioni transazionali. |
 | `test_web.py` | Test dell'interfaccia web con database temporanei. |
+| `catalog.py`, `catalog_books.json` | Manifest bibliografico, associazione delle copertine per ISBN e importazione esplicita idempotente. |
 
 Gli attributi `total_copies`, `available_copies` e `total_loans` esprimono i contatori senza abbreviazioni. La lettura legacy segue l'ordine dei campi delle dataclass; le query SQLite usano colonne esplicite ricavate dagli stessi modelli e valori parametrizzati. I nomi delle tabelle sono costanti interne. Cambiare modelli o schema richiede una migrazione dedicata e i relativi test di compatibilità; le versioni di schema sconosciute vengono rifiutate.
 

@@ -70,6 +70,17 @@ input::placeholder { color: #526977; opacity: 1; }
 .row-main { min-width: 0; overflow-wrap: anywhere; }
 .row-main h2 { font-size: 1.07rem; }
 .row-main p, .row-main small { color: var(--muted); font-size: .86rem; }
+.book-row { grid-template-columns: 42px 72px minmax(0, 1fr) auto auto; }
+.book-cover { width: 72px; height: 104px; display: grid; place-items: center; align-self: start; background: #e7eef0; border: 1px solid var(--line); }
+.book-cover img { display: block; width: 100%; height: 100%; object-fit: contain; transition: transform 160ms var(--ease); }
+.book-cover [hidden] { display: none; }
+.cover-fallback { padding: 2px; color: var(--muted); font-size: .75rem; line-height: 1.25; text-align: center; overflow-wrap: anywhere; }
+.row-main .edition-source { display: block; margin-top: .3rem; font-size: .76rem; }
+.edition-source a { text-underline-offset: .15em; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+@media (hover: hover) and (pointer: fine) {
+  .book-cover:hover img { transform: translateY(-2px); }
+}
 .due, .availability { display: grid; gap: .15rem; font-variant-numeric: tabular-nums; }
 .due span, .availability small { color: var(--muted); font-size: .76rem; }
 .due strong { font-size: .91rem; }
@@ -117,6 +128,12 @@ footer { border-top: 1px solid var(--line); display: flex; justify-content: spac
   .loan-row, .catalog-row { grid-template-columns: 42px minmax(0, 1fr); gap: .65rem; }
   .loan-row .due, .catalog-row .due, .availability { grid-column: 2; }
   .loan-row form, .actions { grid-column: 2; }
+  .book-row { grid-template-columns: 30px 64px minmax(0, 1fr); align-items: start; }
+  .book-row .row-index { grid-column: 1; grid-row: 1; }
+  .book-row .book-cover { grid-column: 2; grid-row: 1 / span 3; width: 64px; height: 92px; }
+  .book-row .row-main { grid-column: 3; grid-row: 1; }
+  .book-row .availability { grid-column: 3; grid-row: 2; }
+  .book-row .actions { grid-column: 3; grid-row: 3; }
   .toolbar { flex-wrap: wrap; } .toolbar .search { flex-basis: 100%; }
   .statistics { grid-template-columns: repeat(2, 1fr); } .statistics > div { border-bottom: 1px solid #bdcfd5; }
   .editor { grid-template-columns: 1fr; padding: 1.25rem; }

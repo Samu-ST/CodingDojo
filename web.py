@@ -9,12 +9,14 @@ from flask import Flask, abort, flash, redirect, render_template, request, sessi
 from werkzeug.exceptions import SecurityError
 
 import console
+from catalog import load_editions, normalize_isbn
 import persistence
 from models import Book, User
 
 
 def create_app():
     app = Flask(__name__)
+    editions = load_editions()
     app.config.update(
         SECRET_KEY=secrets.token_bytes(32),
         SESSION_COOKIE_HTTPONLY=True,
@@ -40,7 +42,7 @@ def create_app():
     @app.after_request
     def headers(response):
         response.headers["X-Content-Type-Options"] = "nosniff"
-        response.headers["Content-Security-Policy"] = "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+        response.headers["Content-Security-Policy"] = "default-src 'self'; img-src 'self' https://covers.openlibrary.org https://archive.org https://*.archive.org; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
         response.headers["Cache-Control"] = "no-store"
         return response
 
@@ -127,6 +129,7 @@ def create_app():
             visible_books=visible_books, visible_users=visible_users, active=active,
             overdue=overdue, today=today, book_by_id=book_by_id, user_by_id=user_by_id,
             query=request.args.get("q", ""), order=order,
+            editions=editions, normalize_isbn=normalize_isbn,
         )
 
     @app.route("/<kind>/nuovo", methods=["GET", "POST"])
