@@ -87,21 +87,37 @@ def _initialize_database(connection):
     logger.info("legacy_import_staged")
 
 
+def _read_records(connection):
+    return tuple(
+        [
+            record_type(*row)
+            for row in connection.execute(
+                f'SELECT {_column_names(record_type)} FROM "{table}" ORDER BY position'
+            )
+        ]
+        for table, record_type, _ in TABLES
+    )
+
+
+def update_data(operation):
+    """Read, mutate and write one snapshot while holding the SQLite write lock."""
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    with closing(sqlite3.connect(DATABASE_PATH)) as connection, connection:
+        connection.execute("BEGIN IMMEDIATE")
+        _initialize_database(connection)
+        collections = _read_records(connection)
+        result = operation(*collections)
+        _write_records(connection, collections)
+        return result
+
+
 def load_data():
     """Initialize and import atomically, then read all collections from one snapshot."""
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     with closing(sqlite3.connect(DATABASE_PATH)) as connection, connection:
         connection.execute("BEGIN IMMEDIATE")
         _initialize_database(connection)
-        collections = tuple(
-            [
-                record_type(*row)
-                for row in connection.execute(
-                    f'SELECT {_column_names(record_type)} FROM "{table}" ORDER BY position'
-                )
-            ]
-            for table, record_type, _ in TABLES
-        )
+        collections = _read_records(connection)
     logger.info("database_loaded books=%d users=%d loans=%d", *(len(records) for records in collections))
     return collections
 

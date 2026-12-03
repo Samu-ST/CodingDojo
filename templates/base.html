@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Banco biblioteca{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<!-- THESIS: il banco mette scadenze e disponibilità davanti ai numeri.
+OWN-WORLD: blu inchiostro, bianco freddo e verde segnale; righe e schede operative.
+STORY: trovare una persona e un libro, registrare il movimento e verificarne lo stato.
+FIRST VIEWPORT: navigazione compatta, prestito sulla sinistra, elenco attivo sulla destra.
+FORM: registro operativo; seed 3977023f. -->
+<a class="skip" href="#contenuto">Vai al contenuto</a>
+<header class="topbar">
+  <a class="brand" href="{{ url_for('home') }}"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><span>Banco<br><strong>biblioteca</strong></span></a>
+  <nav aria-label="Navigazione principale">
+    {% for key, label in [('prestiti', 'Prestiti'), ('catalogo', 'Catalogo'), ('utenti', 'Utenti'), ('statistiche', 'Statistiche')] %}
+    <a href="{{ url_for('section', name=key) }}" {% if name == key %}aria-current="page"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </nav>
+  <span class="local-status"><span aria-hidden="true">●</span> Archivio locale</span>
+</header>
+<main id="contenuto" class="page">
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for category, message in messages %}
+    <div class="notice {{ category }}" role="{{ 'alert' if category == 'error' else 'status' }}"><span class="notice-symbol" aria-hidden="true">{{ '!' if category == 'error' else '✓' }}</span><span>{{ message }}</span></div>
+    {% endfor %}
+  {% endwith %}
+  {% block content %}{% endblock %}
+</main>
+<footer><span>Banco biblioteca</span><span>Archivio locale · Dati salvati a ogni operazione</span></footer>
+</body>
+</html>

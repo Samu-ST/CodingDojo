@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Modifica' if record else 'Nuovo' }} {{ kind }} · Banco biblioteca{% endblock %}
+{% block content %}
+<a class="back" href="{{ target }}">← Torna a {{ 'catalogo' if kind == 'libro' else 'utenti' }}</a>
+<div class="page-heading"><div><h1>{{ 'Modifica' if record else 'Aggiungi' }} {{ 'libro' if kind == 'libro' else 'utente' }}</h1><p>{{ 'Lascia vuoto un campo per conservarne il valore.' if record else 'I campi contrassegnati con * sono obbligatori.' }}</p></div></div>
+<form class="editor" method="post"><input type="hidden" name="csrf" value="{{ csrf }}">
+{% if kind == 'libro' %}
+<label>Titolo {{ '*' if not record }}<input name="title" {% if not record %}required{% else %}placeholder="{{ record.title }}"{% endif %}></label>
+<label>Autore {{ '*' if not record }}<input name="author" {% if not record %}required{% else %}placeholder="{{ record.author }}"{% endif %}></label>
+<label>Categoria<input name="category" {% if record %}placeholder="{{ record.category }}"{% endif %}></label>
+<label>ISBN<input name="isbn" {% if record %}placeholder="{{ record.isbn }}"{% endif %}></label>
+{% if not record %}<label>Anno *<input name="year" type="number" min="1" max="9999" required></label><label>Copie totali *<input name="total_copies" type="number" min="1" max="1000000" required></label>{% endif %}
+{% else %}
+<label>Nome {{ '*' if not record }}<input name="first_name" {% if not record %}required{% else %}placeholder="{{ record.first_name }}"{% endif %}></label>
+<label>Cognome {{ '*' if not record }}<input name="last_name" {% if not record %}required{% else %}placeholder="{{ record.last_name }}"{% endif %}></label>
+<label>Telefono<input name="phone" {% if record %}placeholder="{{ record.phone }}"{% endif %}></label>
+<label>Email<input name="email" {% if record %}placeholder="{{ record.email }}"{% endif %}></label>
+{% if not record %}<label>Limite prestiti attivi *<input name="max_loans" type="number" min="1" max="20" required></label>{% endif %}
+{% endif %}
+<div class="form-actions"><button class="button primary">Salva {{ kind }}</button><a class="button quiet" href="{{ target }}">Annulla</a></div></form>
+{% endblock %}

@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}Storico utente · Banco biblioteca{% endblock %}
+{% block content %}
+<a class="back" href="{{ url_for('section', name='utenti') }}">← Torna agli utenti</a>
+<div class="page-heading"><div><h1>Storico prestiti</h1><p>{{ user.first_name }} {{ user.last_name }} · #{{ user.id }}</p></div></div>
+<div class="list">{% for loan in loans %}<article class="catalog-row"><div class="row-index">#{{ loan.id }}</div><div class="row-main"><h2>{{ books[loan.book_id].title if loan.book_id in books else 'Libro #' ~ loan.book_id }}</h2><p>Dal {{ loan.loan_date }} · scadenza {{ loan.due_date }}</p></div><div class="due"><span>{{ 'Attivo' if loan.is_active else 'Restituito' }}</span><strong>{{ loan.return_date or 'In corso' }}</strong></div></article>{% else %}<div class="empty"><h2>Nessun prestito registrato</h2><p>Lo storico di questa persona comparirà qui.</p></div>{% endfor %}</div>
+{% endblock %}

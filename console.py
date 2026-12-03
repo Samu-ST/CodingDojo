@@ -194,28 +194,22 @@ def list_users(users, active_only):
         print(f"    Max loans: {user.max_loans} | Total loans: {user.total_loans} | Status: {status}")
 
 
-def create_loan(books, users, loans):
+def register_loan(books, users, loans, book_id, user_id):
     """Check current eligibility; historical loan totals do not determine the user limit."""
-    book_id = read_positive_id("Book ID: ")
-    user_id = read_positive_id("User ID: ")
     book = find_by_id(books, book_id)
     user = find_by_id(users, user_id)
     if book is None or user is None:
         logger.info("loan_rejected reason=unknown_record")
-        print("Book or user not found.")
-        return
+        raise ValueError("Book or user not found.")
     if not book.is_active or not user.is_active:
         logger.info("loan_rejected reason=inactive_record")
-        print("Book and user must be active.")
-        return
+        raise ValueError("Book and user must be active.")
     if book.available_copies <= 0:
         logger.info("loan_rejected reason=unavailable")
-        print("No available copies.")
-        return
+        raise ValueError("No available copies.")
     if sum(loan.user_id == user_id and bool(loan.is_active) for loan in loans) >= user.max_loans:
         logger.info("loan_rejected reason=loan_limit")
-        print("User loan limit reached.")
-        return
+        raise ValueError("User loan limit reached.")
 
     today = date.today()
     loan = Loan(
@@ -231,36 +225,52 @@ def create_loan(books, users, loans):
     book.total_loans += 1
     user.total_loans += 1
     logger.info("loan_created")
+    return loan
+
+
+def create_loan(books, users, loans):
+    book_id = read_positive_id("Book ID: ")
+    user_id = read_positive_id("User ID: ")
+    try:
+        loan = register_loan(books, users, loans, book_id, user_id)
+    except ValueError as error:
+        print(error)
+        return
     print(f"Loan created with ID {loan.id}. Due date: {loan.due_date}")
 
 
-def return_loan(books, loans):
+def close_loan(books, loans, loan_id):
     """Close an open loan once, even if its book or user was later deactivated."""
-    loan_id = read_positive_id("Loan ID to close: ")
     loan = find_by_id(loans, loan_id)
     if loan is None:
         logger.info("return_rejected reason=unknown_loan")
-        print(f"Loan {loan_id} not found.")
-        return
+        raise ValueError(f"Loan {loan_id} not found.")
     if not loan.is_active:
         logger.info("return_rejected reason=already_closed")
-        print(f"Loan {loan_id} is already closed.")
-        return
+        raise ValueError(f"Loan {loan_id} is already closed.")
     book = find_by_id(books, loan.book_id)
     if book is None:
         logger.info("return_rejected reason=unknown_book")
-        print(f"Book {loan.book_id} not found.")
-        return
+        raise ValueError(f"Book {loan.book_id} not found.")
     if book.available_copies >= book.total_copies:
         logger.info("return_rejected reason=invalid_availability")
-        print("Invalid book availability; return cancelled.")
-        return
+        raise ValueError("Invalid book availability; return cancelled.")
 
     book.available_copies += 1
     loan.return_date = date.today().isoformat()
     loan.is_active = 0
     # Historical totals count loans created, not currently open loans.
     logger.info("loan_returned")
+    return loan
+
+
+def return_loan(books, loans):
+    loan_id = read_positive_id("Loan ID to close: ")
+    try:
+        loan = close_loan(books, loans, loan_id)
+    except ValueError as error:
+        print(error)
+        return
     print(f"Loan closed on {loan.return_date}.")
 
 

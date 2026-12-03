@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}{{ name|capitalize }} · Banco biblioteca{% endblock %}
+{% block content %}
+{% if name == 'prestiti' %}
+<div class="page-heading"><div><h1>Banco prestiti</h1><p>Registra un movimento e controlla le scadenze.</p></div><div class="date-block"><span>Oggi</span><strong>{{ today }}</strong></div></div>
+<div class="desk">
+  <section class="issue-panel" aria-labelledby="new-loan">
+    <div class="panel-top"><span class="panel-icon" aria-hidden="true">↗</span><span>NUOVO MOVIMENTO</span></div>
+    <h2 id="new-loan">Registra un prestito</h2><p>Seleziona un libro disponibile e la persona che lo prende in prestito.</p>
+    <form method="post" action="{{ url_for('create_loan') }}" class="stack">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label>Libro<select name="book_id" required><option value="">Scegli un libro</option>{% for book in books if book.is_active and book.available_copies > 0 %}<option value="{{ book.id }}">{{ book.title }} · {{ book.author }} ({{ book.available_copies }} disp.)</option>{% endfor %}</select></label>
+      <label>Utente<select name="user_id" required><option value="">Scegli un utente</option>{% for user in users if user.is_active %}<option value="{{ user.id }}">{{ user.first_name }} {{ user.last_name }} · #{{ user.id }}</option>{% endfor %}</select></label>
+      <p class="hint">La scadenza viene fissata automaticamente a 14 giorni.</p>
+      <button class="button primary" type="submit">Registra prestito <span aria-hidden="true">↗</span></button>
+    </form>
+    {% if not books or not users %}<p class="panel-help">Per iniziare, aggiungi un libro e un utente dalle rispettive sezioni.</p>{% endif %}
+  </section>
+  <section class="activity" aria-labelledby="active-title">
+    <div class="section-head"><div><h2 id="active-title">Prestiti attivi <span class="count">{{ active|length }}</span></h2><p>Movimenti in corso e prossime restituzioni.</p></div>
+      <div class="filters" aria-label="Filtra prestiti"><a class="{{ 'selected' if request.args.get('filtro') != 'scaduti' }}" href="{{ url_for('section', name='prestiti') }}">Tutti</a><a class="{{ 'selected' if request.args.get('filtro') == 'scaduti' }}" href="{{ url_for('section', name='prestiti', filtro='scaduti') }}">Scaduti <span>{{ overdue|length }}</span></a></div>
+    </div>
+    <div class="list">
+      {% for loan in active %}
+      <article class="loan-row"><div class="row-index">#{{ loan.id }}</div><div class="row-main"><h3>{{ book_by_id[loan.book_id].title if loan.book_id in book_by_id else 'Libro #' ~ loan.book_id }}</h3><p>{{ (user_by_id[loan.user_id].first_name ~ ' ' ~ user_by_id[loan.user_id].last_name) if loan.user_id in user_by_id else 'Utente #' ~ loan.user_id }}</p></div><div class="due"><span>{{ 'Scaduto' if loan.due_date < today else 'Scadenza' }}</span><strong class="{{ 'overdue' if loan.due_date < today }}">{{ loan.due_date }}</strong></div><form method="post" action="{{ url_for('return_loan', loan_id=loan.id) }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="button quiet" type="submit">Registra rientro</button></form></article>
+      {% else %}<div class="empty"><span aria-hidden="true">↗</span><h3>Nessun prestito {{ 'scaduto' if request.args.get('filtro') == 'scaduti' else 'attivo' }}</h3><p>{{ 'Le scadenze superate compariranno qui.' if request.args.get('filtro') == 'scaduti' else 'I nuovi prestiti registrati compariranno qui.' }}</p></div>{% endfor %}
+    </div>
+  </section>
+</div>
+{% elif name == 'catalogo' %}
+<div class="page-heading"><div><h1>Catalogo</h1><p>Libri attivi, copie e disponibilità.</p></div><a class="button primary" href="{{ url_for('edit', kind='libro') }}">Aggiungi libro <span aria-hidden="true">＋</span></a></div>
+<form class="toolbar" method="get"><label class="search">Cerca nel catalogo<input name="q" value="{{ query }}" placeholder="Titolo, autore o categoria"></label><label>Ordina per<select name="ordine"><option value="title" {{ 'selected' if order == 'title' }}>Titolo</option><option value="author" {{ 'selected' if order == 'author' }}>Autore</option><option value="year" {{ 'selected' if order == 'year' }}>Anno</option></select></label><button class="button quiet">Cerca</button></form>
+<div class="list"><div class="list-caption">{{ visible_books|length }} libri trovati</div>
+{% for book in visible_books %}<article class="catalog-row"><div class="row-index">#{{ book.id }}</div><div class="row-main"><h2>{{ book.title }}</h2><p>{{ book.author }}{% if book.category %} · {{ book.category }}{% endif %} · {{ book.year }}</p><small>ISBN {{ book.isbn or 'non indicato' }}</small></div><div class="availability"><strong>{{ book.available_copies }}<span> / {{ book.total_copies }}</span></strong><small>copie disponibili</small></div><div class="actions"><a href="{{ url_for('edit', kind='libro', record_id=book.id) }}">Modifica</a><form method="post" action="{{ url_for('deactivate', kind='libro', record_id=book.id) }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="text-button">Disattiva</button></form></div></article>{% else %}<div class="empty"><h2>Nessun libro trovato</h2><p>Prova un'altra ricerca o aggiungi un libro al catalogo.</p></div>{% endfor %}</div>
+{% elif name == 'utenti' %}
+<div class="page-heading"><div><h1>Utenti</h1><p>Persone iscritte e storico dei prestiti.</p></div><a class="button primary" href="{{ url_for('edit', kind='utente') }}">Aggiungi utente <span aria-hidden="true">＋</span></a></div>
+<form class="toolbar" method="get"><label class="search">Cerca un utente<input name="q" value="{{ query }}" placeholder="Nome, cognome o email"></label><button class="button quiet">Cerca</button></form>
+<div class="list"><div class="list-caption">{{ visible_users|length }} utenti trovati</div>
+{% for user in visible_users %}<article class="catalog-row"><div class="row-index">#{{ user.id }}</div><div class="row-main"><h2>{{ user.first_name }} {{ user.last_name }}</h2><p>{{ user.email or 'Email non indicata' }}{% if user.phone %} · {{ user.phone }}{% endif %}</p></div><div class="availability"><strong>{{ user.max_loans }}</strong><small>limite prestiti</small></div><div class="actions"><a href="{{ url_for('history', record_id=user.id) }}">Storico</a><a href="{{ url_for('edit', kind='utente', record_id=user.id) }}">Modifica</a><form method="post" action="{{ url_for('deactivate', kind='utente', record_id=user.id) }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="text-button">Disattiva</button></form></div></article>{% else %}<div class="empty"><h2>Nessun utente trovato</h2><p>Prova un'altra ricerca o aggiungi un utente.</p></div>{% endfor %}</div>
+{% else %}
+<div class="page-heading"><div><h1>Statistiche</h1><p>Una fotografia dell'archivio, aggiornata a oggi.</p></div><div class="date-block"><span>Oggi</span><strong>{{ today }}</strong></div></div>
+<div class="statistics"><div><span>Libri attivi</span><strong>{{ books|selectattr('is_active')|list|length }}</strong></div><div><span>Utenti attivi</span><strong>{{ users|selectattr('is_active')|list|length }}</strong></div><div><span>Prestiti attivi</span><strong>{{ active|length }}</strong></div><div><span>Prestiti scaduti</span><strong>{{ overdue|length }}</strong></div></div>
+{% set active_books = books|selectattr('is_active')|sort(attribute='total_loans', reverse=true)|list %}{% set active_users = users|selectattr('is_active')|sort(attribute='total_loans', reverse=true)|list %}
+<section class="summary"><h2>Attività nel tempo</h2><p>I contatori includono anche i prestiti già restituiti.</p><div class="summary-row"><span>Libro più prestato</span><strong>{{ active_books[0].title ~ ' · ' ~ active_books[0].total_loans ~ ' prestiti' if active_books else 'Nessun libro attivo' }}</strong></div><div class="summary-row"><span>Utente più attivo</span><strong>{{ active_users[0].first_name ~ ' ' ~ active_users[0].last_name ~ ' · ' ~ active_users[0].total_loans ~ ' prestiti' if active_users else 'Nessun utente attivo' }}</strong></div></section>
+{% endif %}
+{% endblock %}

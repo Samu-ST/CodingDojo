@@ -4,13 +4,26 @@
 
 ## Utilizzo
 
-Usare Python 3.11 o successivo, con il modulo standard `sqlite3` e senza dipendenze esterne. Dalla radice del repository:
+Usare Python 3.11 o successivo con il modulo standard `sqlite3`. La CLI non richiede dipendenze esterne. Dalla radice del repository:
 
 ```shell
 python main.py
 ```
 
 Il percorso `data` è relativo alla directory corrente: avviare il comando da un'altra cartella usa un altro database. Usare una sola istanza per cartella dati: i salvataggi sono transazionali, ma ogni istanza lavora su una copia in memoria e potrebbe sovrascrivere gli aggiornamenti di un'altra.
+
+### Interfaccia web
+
+Installare Flask e avviare il server locale dalla radice:
+
+```shell
+python -m pip install -r requirements.txt
+python web.py
+```
+
+Aprire `http://127.0.0.1:5000`. Il server ascolta solo sull'interfaccia locale, non offre autenticazione e non è destinato all'esposizione in rete. Il browser permette di cercare e ordinare libri, aggiungere, modificare e disattivare libri e utenti, consultare lo storico, registrare prestiti e rientri, filtrare gli scaduti e vedere le statistiche. Le modifiche web sono salvate immediatamente; un errore annulla l'intera operazione.
+
+Le richieste web di modifica leggono e scrivono sotto lo stesso lock SQLite, evitando sovrascritture tra operazioni web concorrenti. **Non usare contemporaneamente CLI e web sullo stesso database:** la CLI mantiene una propria copia in memoria e un suo successivo salvataggio può sovrascrivere le modifiche web. Chiudere la CLI prima di usare il web e viceversa. Riavviare il web invalida i moduli aperti: ricaricare la pagina prima di inviarli.
 
 Digitare il numero della voce desiderata e premere Invio. I menu accettano anche gli estremi: `0` torna al menu precedente oppure esce dal menu principale. Scegliere `5` nel menu principale per salvare senza uscire.
 
@@ -78,6 +91,8 @@ Per una copia di sicurezza semplice, chiudere il programma e copiare il database
 | `console.py` | Input validato, operazioni, regole dei prestiti, statistiche e menu. |
 | `persistence.py` | Lettura legacy iniziale, schema SQLite, importazione una tantum e salvataggi transazionali. |
 | `test_library.py` | Test automatici tramite `unittest`, senza librerie esterne. |
+| `web.py`, `templates/`, `static/` | Interfaccia web locale, form protetti e operazioni transazionali. |
+| `test_web.py` | Test dell'interfaccia web con database temporanei. |
 
 Gli attributi `total_copies`, `available_copies` e `total_loans` esprimono i contatori senza abbreviazioni. La lettura legacy segue l'ordine dei campi delle dataclass; le query SQLite usano colonne esplicite ricavate dagli stessi modelli e valori parametrizzati. I nomi delle tabelle sono costanti interne. Cambiare modelli o schema richiede una migrazione dedicata e i relativi test di compatibilità; le versioni di schema sconosciute vengono rifiutate.
 
@@ -85,6 +100,12 @@ Eseguire i test dalla radice:
 
 ```shell
 python -m unittest -v test_library
+```
+
+Con Flask installato, includere anche i test web:
+
+```shell
+python -m unittest -v test_library test_web
 ```
 
 Le verifiche coprono gli estremi dei menu, il ritorno dai sottomenu, i prestiti scaduti, prestito e restituzione, le richieste non valide senza mutazioni e le modifiche interrotte. Per SQLite verificano importazione una tantum, database vuoto già inizializzato, round-trip e ordine, conservazione dei testi legacy, parametri SQL, rollback e retry della migrazione, errori del database e confini dei salvataggi CLI. Le prove usano database temporanei e, quando necessario, copie degli archivi: non scrivono sugli originali.
@@ -99,4 +120,4 @@ Gli eventi registrano operazioni, motivi di rifiuto, conteggi e tipi di errore, 
 
 ## Limiti
 
-SQLite rende atomiche le transazioni, ma la CLI non risolve conflitti tra più istanze con copie in memoria dello stesso database. L'importazione controlla struttura, conversioni e rappresentabilità in SQLite, senza introdurre un audit storico di riferimenti, date, contatori o ID duplicati. Gli interi persistiti devono rientrare nell'intervallo SQLite a 64 bit. I dati risiedono in chiaro; autenticazione, interfaccia grafica, esportazione verso i testi e altre funzionalità extra non fanno parte di H2.
+SQLite rende atomiche le transazioni, ma la CLI non risolve conflitti tra più istanze con copie in memoria dello stesso database. L'importazione controlla struttura, conversioni e rappresentabilità in SQLite, senza introdurre un audit storico di riferimenti, date, contatori o ID duplicati. Gli interi persistiti devono rientrare nell'intervallo SQLite a 64 bit. I dati risiedono in chiaro; autenticazione, esposizione in rete ed esportazione verso i testi non fanno parte dell'applicazione.
