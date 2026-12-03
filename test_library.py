@@ -1,0 +1,90 @@
+import contextlib
+from copy import deepcopy
+from datetime import date
+import io
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+import main as app
+
+
+ROOT = Path(__file__).resolve().parent
+
+
+class LibraryTests(unittest.TestCase):
+    def setUp(self):
+        self.books = [app.Book(id=1, title="Example", tq=2, aq=2, is_active=1)]
+        self.users = [app.User(id=1, first_name="Reader", max_loans=2, is_active=1)]
+        self.loans = []
+
+    def interact(self, function, *args, answers=()):
+        with patch("builtins.input", side_effect=answers), contextlib.redirect_stdout(io.StringIO()) as output:
+            result = function(*args)
+        return result, output.getvalue()
+
+    def test_submenu_limits_include_back_and_last_option(self):
+        for maximum in (4, 6, 8):
+            for value in (0, maximum):
+                with self.subTest(maximum=maximum, value=value):
+                    result, _ = self.interact(app.read_number_in_range, "", 0, maximum, answers=[str(value)])
+                    self.assertEqual(value, result)
+
+    def test_submenus_return_to_main_menu(self):
+        for section in (1, 2, 3):
+            with self.subTest(section=section):
+                self.interact(app.show_menu, [], [], [], answers=[str(section), "0", "0"])
+
+    def test_last_book_and_user_options_are_reachable(self):
+        self.books.append(app.Book(id=2, year=1990))
+        self.books[0].year = 2020
+        self.interact(app.show_menu, self.books, [], [], answers=["1", "8", "0", "0"])
+        self.assertEqual([2, 1], [book.id for book in self.books])
+        _, output = self.interact(app.show_menu, [], [], [], answers=["2", "6", "1", "0", "0"])
+        self.assertIn("No loans", output)
+
+    def test_create_and_return_loan_updates_counters_once(self):
+        self.interact(app.create_loan, self.books, self.users, self.loans, answers=["1", "1"])
+        self.assertEqual((1, 1, 1), (self.books[0].aq, self.books[0].tl, self.users[0].tl))
+        loan = self.loans[0]
+        self.assertEqual(14, (date.fromisoformat(loan.due_date) - date.fromisoformat(loan.loan_date)).days)
+        self.assertEqual("", loan.return_date)
+        self.interact(app.return_loan, self.books, self.loans, answers=["1"])
+        closed = deepcopy((self.books, self.loans))
+        self.interact(app.return_loan, self.books, self.loans, answers=["1"])
+        self.assertEqual(closed, (self.books, self.loans))
+        self.assertEqual(2, self.books[0].aq)
+        self.assertEqual(0, loan.is_active)
+        self.assertEqual(date.today().isoformat(), loan.return_date)
+
+    def test_unknown_loan_does_not_change_state(self):
+        before = deepcopy(self.books)
+        self.interact(app.return_loan, self.books, self.loans, answers=["99"])
+        self.assertEqual(before, self.books)
+
+    def test_cli_round_trip_leaves_original_archives_untouched(self):
+        names = ("books.txt", "users.txt", "loans.txt")
+        original = {name: (ROOT / "data" / name).read_bytes() for name in names}
+        with tempfile.TemporaryDirectory() as directory:
+            data = Path(directory) / "data"
+            data.mkdir()
+            for name in names:
+                shutil.copyfile(ROOT / "data" / name, data / name)
+            result = subprocess.run(
+                [sys.executable, str(ROOT / "main.py")], input="1\n0\n2\n0\n3\n0\n5\n0\n",
+                text=True, capture_output=True, cwd=directory, timeout=5,
+            )
+            self.assertEqual(0, result.returncode, result.stderr)
+            self.assertEqual("", result.stderr)
+            self.assertIn("Data saved", result.stdout)
+            for name in names:
+                self.assertEqual(original[name].splitlines(), (data / name).read_bytes().splitlines())
+        self.assertEqual(original, {name: (ROOT / "data" / name).read_bytes() for name in names})
+
+
+if __name__ == "__main__":
+    unittest.main()
