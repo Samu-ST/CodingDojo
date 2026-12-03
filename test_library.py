@@ -195,6 +195,27 @@ class LibraryTests(unittest.TestCase):
                 self.assertFalse(storage.save_data(self.books, self.users, self.loans))
             self.assertEqual(b"original\n", path.read_bytes())
 
+    def test_operational_logs_do_not_contain_record_content_or_ids(self):
+        self.books[0].title = "Private Book Title"
+        self.users[0].email = "private@example.invalid"
+        with self.assertLogs("console", level="INFO") as events:
+            self.interact(app.create_loan, self.books, self.users, self.loans, answers=["1", "1"])
+            self.interact(app.return_loan, self.books, self.loans, answers=["1"])
+        self.assertIn("loan_created", events.output[0])
+        self.assertIn("loan_returned", events.output[1])
+        for event in events.output:
+            self.assertNotIn("Private", event)
+            self.assertNotIn("@", event)
+            self.assertNotIn("id=", event)
+
+    def test_failed_save_logs_type_without_exception_content(self):
+        with patch.object(Path, "mkdir", side_effect=PermissionError("private@example.invalid")):
+            with self.assertLogs("persistence", level="ERROR") as events:
+                with contextlib.redirect_stderr(io.StringIO()):
+                    self.assertFalse(storage.save_data([], [], []))
+        self.assertIn("PermissionError", events.output[0])
+        self.assertNotIn("private@", events.output[0])
+
     def test_cli_round_trip_leaves_original_archives_untouched(self):
         names = ("books.txt", "users.txt", "loans.txt")
         original = {name: (ROOT / "data" / name).read_bytes() for name in names}

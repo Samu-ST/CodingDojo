@@ -1,3 +1,4 @@
+import logging
 import os
 import shutil
 import sys
@@ -11,11 +12,14 @@ BOOKS_PATH = DATA_DIR / "books.txt"
 USERS_PATH = DATA_DIR / "users.txt"
 LOANS_PATH = DATA_DIR / "loans.txt"
 
+logger = logging.getLogger(__name__)
+
 
 def load_archive(path, record_type, converters):
     try:
         archive = path.open(encoding="utf-8")
     except FileNotFoundError:
+        logger.info("archive_missing model=%s", record_type.__name__)
         return []
 
     records = []
@@ -31,6 +35,7 @@ def load_archive(path, record_type, converters):
             except ValueError as error:
                 raise ValueError(f"{path}:{line_number}: invalid numeric field") from error
             records.append(record_type(*fields))
+    logger.info("archive_loaded model=%s records=%d", record_type.__name__, len(records))
     return records
 
 
@@ -62,6 +67,7 @@ def save_data(books, users, loans):
             os.replace(staging / (path.name + ".new"), path)
             replaced.append(path)
     except (OSError, ValueError) as error:
+        logger.error("archive_save_failed error_type=%s", type(error).__name__)
         print(f"Error while saving data: {error}", file=sys.stderr)
         for path in reversed(replaced):
             try:
@@ -72,6 +78,7 @@ def save_data(books, users, loans):
                     os.replace(backup, path)
             except OSError:
                 preserve_backups = True
+                logger.critical("archive_recovery_failed backups_retained=true")
                 print(f"Recovery failed for {path}; backup files retained in {staging}.", file=sys.stderr)
         return False
     finally:
@@ -79,5 +86,7 @@ def save_data(books, users, loans):
             try:
                 shutil.rmtree(staging)
             except OSError:
+                logger.warning("archive_cleanup_failed")
                 print(f"Could not remove temporary save files in {staging}.", file=sys.stderr)
+    logger.info("archives_saved books=%d users=%d loans=%d", len(books), len(users), len(loans))
     return True

@@ -1,8 +1,12 @@
+import logging
 import re
 from datetime import date, timedelta
 
 from models import Book, Loan, User
 from persistence import save_data
+
+
+logger = logging.getLogger(__name__)
 
 
 def read_field(prompt, *, required=False):
@@ -195,15 +199,19 @@ def create_loan(books, users, loans):
     book = find_by_id(books, book_id)
     user = find_by_id(users, user_id)
     if book is None or user is None:
+        logger.info("loan_rejected reason=unknown_record")
         print("Book or user not found.")
         return
     if not book.is_active or not user.is_active:
+        logger.info("loan_rejected reason=inactive_record")
         print("Book and user must be active.")
         return
     if book.available_copies <= 0:
+        logger.info("loan_rejected reason=unavailable")
         print("No available copies.")
         return
     if sum(loan.user_id == user_id and bool(loan.is_active) for loan in loans) >= user.max_loans:
+        logger.info("loan_rejected reason=loan_limit")
         print("User loan limit reached.")
         return
 
@@ -220,6 +228,7 @@ def create_loan(books, users, loans):
     book.available_copies -= 1
     book.total_loans += 1
     user.total_loans += 1
+    logger.info("loan_created")
     print(f"Loan created with ID {loan.id}. Due date: {loan.due_date}")
 
 
@@ -227,22 +236,27 @@ def return_loan(books, loans):
     loan_id = read_positive_id("Loan ID to close: ")
     loan = find_by_id(loans, loan_id)
     if loan is None:
+        logger.info("return_rejected reason=unknown_loan")
         print(f"Loan {loan_id} not found.")
         return
     if not loan.is_active:
+        logger.info("return_rejected reason=already_closed")
         print(f"Loan {loan_id} is already closed.")
         return
     book = find_by_id(books, loan.book_id)
     if book is None:
+        logger.info("return_rejected reason=unknown_book")
         print(f"Book {loan.book_id} not found.")
         return
     if book.available_copies >= book.total_copies:
+        logger.info("return_rejected reason=invalid_availability")
         print("Invalid book availability; return cancelled.")
         return
 
     book.available_copies += 1
     loan.return_date = date.today().isoformat()
     loan.is_active = 0
+    logger.info("loan_returned")
     print(f"Loan closed on {loan.return_date}.")
 
 
