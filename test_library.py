@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parent
 
 class LibraryTests(unittest.TestCase):
     def setUp(self):
-        self.books = [app.Book(id=1, title="Example", tq=2, aq=2, is_active=1)]
+        self.books = [app.Book(id=1, title="Example", total_copies=2, available_copies=2, is_active=1)]
         self.users = [app.User(id=1, first_name="Reader", max_loans=2, is_active=1)]
         self.loans = []
 
@@ -49,7 +49,7 @@ class LibraryTests(unittest.TestCase):
 
     def test_create_and_return_loan_updates_counters_once(self):
         self.interact(app.create_loan, self.books, self.users, self.loans, answers=["1", "1"])
-        self.assertEqual((1, 1, 1), (self.books[0].aq, self.books[0].tl, self.users[0].tl))
+        self.assertEqual((1, 1, 1), (self.books[0].available_copies, self.books[0].total_loans, self.users[0].total_loans))
         loan = self.loans[0]
         self.assertEqual(14, (date.fromisoformat(loan.due_date) - date.fromisoformat(loan.loan_date)).days)
         self.assertEqual("", loan.return_date)
@@ -57,7 +57,7 @@ class LibraryTests(unittest.TestCase):
         closed = deepcopy((self.books, self.loans))
         self.interact(app.return_loan, self.books, self.loans, answers=["1"])
         self.assertEqual(closed, (self.books, self.loans))
-        self.assertEqual(2, self.books[0].aq)
+        self.assertEqual(2, self.books[0].available_copies)
         self.assertEqual(0, loan.is_active)
         self.assertEqual(date.today().isoformat(), loan.return_date)
 
@@ -97,7 +97,7 @@ class LibraryTests(unittest.TestCase):
                 elif condition == "inactive_user":
                     users[0].is_active = 0
                 elif condition == "unavailable":
-                    books[0].aq = 0
+                    books[0].available_copies = 0
                 else:
                     loans.extend(app.Loan(user_id=1, is_active=1) for _ in range(2))
                 before = deepcopy((books, users, loans))
@@ -110,8 +110,8 @@ class LibraryTests(unittest.TestCase):
             answers=[" ", "Title", "Author", "", "0", "10000", "2020", "", "0", "2"],
         )
         self.assertEqual(2, len(self.books))
-        self.assertEqual((2020, 2), (self.books[-1].year, self.books[-1].tq))
-        value, _ = self.interact(app.read_id, "", answers=["bad", "-1", "0", " 2 "])
+        self.assertEqual((2020, 2), (self.books[-1].year, self.books[-1].total_copies))
+        value, _ = self.interact(app.read_positive_id, "", answers=["bad", "-1", "0", " 2 "])
         self.assertEqual(2, value)
         value, _ = self.interact(app.read_field, "", answers=["bad|field", "line\nbreak", "ok"])
         self.assertEqual("ok", value)
@@ -127,7 +127,7 @@ class LibraryTests(unittest.TestCase):
         self.interact(app.create_loan, self.books, self.users, self.loans, answers=["1", "1"])
         self.books[0].is_active = 0
         self.interact(app.return_loan, self.books, self.loans, answers=["1"])
-        self.assertEqual(2, self.books[0].aq)
+        self.assertEqual(2, self.books[0].available_copies)
 
     def test_missing_archive_is_empty_but_other_read_errors_are_not_hidden(self):
         with tempfile.TemporaryDirectory() as root:
