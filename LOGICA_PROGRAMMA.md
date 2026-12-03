@@ -37,4 +37,4 @@ data/loans.txt  id|id_utente|id_libro|data_prestito|scadenza|data_restituzione|a
 
 Le date sono nel formato `AAAA-MM-GG`; la data di restituzione rimane vuota finché il prestito è aperto. Lo stato usa `1` per attivo e `0` per inattivo. Se manca un archivio, la relativa raccolta parte vuota. Il salvataggio riscrive i tre file in sequenza, conservando anche i record inattivi e i prestiti chiusi.
 
-**Limiti della versione pubblicata:** errori di sintassi e di ordine delle definizioni impediscono l'avvio; il validatore esclude `0` e il valore massimo dei menu (incluso `5`, Salva), e il conteggio dei libri nelle statistiche scorre un elemento oltre il catalogo.
+**Limite dei sottomenu:** il menu principale accetta `0` (Esci) e `5` (Salva), ma nei sottomenu la validazione esclude ancora `0` (Torna indietro) e l'ultima voce.

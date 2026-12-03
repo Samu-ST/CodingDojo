@@ -1,1165 +1,493 @@
+import re
 import sys
-import time
-import functools
-import dataclasses
+from dataclasses import astuple, dataclass
+from datetime import date, timedelta
+from pathlib import Path
 
 
-LONG_MAX = 2147483647
-LONG_MIN = -2147483648
+DATA_DIR = Path("data")
+BOOKS_PATH = DATA_DIR / "books.txt"
+USERS_PATH = DATA_DIR / "users.txt"
+LOANS_PATH = DATA_DIR / "loans.txt"
 
 
-def printf(fmt, *args):
-    sys.stdout.write(fmt % args)
-
-
-def fprintf(stream, fmt, *args):
-    stream.write(fmt % args)
-
-
-def fopen(path, mode):
-    try:
-        return open(path, mode)
-    except OSError:
-        return None
-
-
-def fgets(size, stream):
-    sys.stdout.flush()
-    buffer = stream.readline(size - 1)
-    if buffer == "":
-        return None
-    return buffer
-
-
-def isspace(c):
-    return c in " \t\n\v\f\r"
-
-
-def tolower(c):
-    return chr(ord(c) + 32) if "A" <= c <= "Z" else c
-
-
-def strcmp(a, b):
-    return (a > b) - (a < b)
-
-
-def strncpy(src, n):
-    return src[:n]
-
-
-def strtol(text):
-    i = 0
-    while i < len(text) and isspace(text[i]):
-        i += 1
-    sign = 1
-    if i < len(text) and text[i] in "+-":
-        if text[i] == "-":
-            sign = -1
-        i += 1
-    start = i
-    while i < len(text) and "0" <= text[i] <= "9":
-        i += 1
-    if i == start:
-        return 0, 0
-    value = sign * int(text[start:i])
-    if value > LONG_MAX:
-        value = LONG_MAX
-    if value < LONG_MIN:
-        value = LONG_MIN
-    return value, i
-
-
-def atoi(text):
-    return strtol(text)[0]
-
-
-def sscanf(text, fmt):
-    values = []
-    pos = 0
-    i = 0
-    while i < len(fmt):
-        if fmt[i] != "%":
-            if isspace(fmt[i]):
-                while pos < len(text) and isspace(text[pos]):
-                    pos += 1
-            elif pos < len(text) and text[pos] == fmt[i]:
-                pos += 1
-            else:
-                return values
-            i += 1
-            continue
-        i += 1
-        width = 0
-        while fmt[i].isdigit():
-            width = width * 10 + int(fmt[i])
-            i += 1
-        if fmt[i] == "d":
-            i += 1
-            while pos < len(text) and isspace(text[pos]):
-                pos += 1
-            limit = len(text) if width == 0 else min(len(text), pos + width)
-            start = pos
-            if pos < limit and text[pos] in "+-":
-                pos += 1
-            digits = pos
-            while pos < limit and "0" <= text[pos] <= "9":
-                pos += 1
-            if pos == digits:
-                return values
-            values.append(int(text[start:pos]))
-        elif fmt[i] == "[":
-            end = fmt.index("]", i)
-            rejected = fmt[i + 2:end]
-            i = end + 1
-            start = pos
-            while pos < len(text) and text[pos] not in rejected and (width == 0 or pos - start < width):
-                pos += 1
-            if pos == start:
-                return values
-            values.append(text[start:pos])
-    return values
-
-
-def realloc(ptr, n, kind):
-    if ptr is None:
-        ptr = []
-    return ptr + [kind() for _ in range(n - len(ptr))]
-
-
-def qsort(base, nmemb, compar):
-    if nmemb == 0:
-        return
-    base[:nmemb] = sorted(base[:nmemb], key=functools.cmp_to_key(compar))
-
-
-def char(size):
-    return dataclasses.field(default="", metadata={"size": size})
-
-
-def sizeof(obj, member):
-    return type(obj).__dataclass_fields__[member].metadata["size"]
-
-
-MAX_TITLE = 300
-def sbbt(books):
-    qsort(books.items, books.count, ct)
-    printf("Books sorteed by title.\n")
-
-def sbba(books): qsort(books.items, books.count, ca); printf("books sorted by Author.\n")
-
-MAX_AUTHOR = 300
-@dataclasses.dataclass
-class Loan:
-    id: int = 0
-    user_id: int = 0
-    book_id: int = 0
-    loan_date: str = char(MAX_DATE)
-    due_date: str = char(MAX_DATE)
-    return_date: str = char(MAX_DATE)
-    is_active: int = 0
-MAX_CATEGORY = 100
-MAX_ISBN = 20
-ROS = 222
-MAX_PHONE = 6
-
-
-@dataclasses.dataclass
-class User:
-            id: int = 0
-            first_name: str = char(MAX_FIRST_NAME)
-            last_name: str = char(MAX_LAST_NAME)
-            phone: str = char(MAX_PHONE)
-            email: str = char(MAX_EMAIL)
-            max_loans: int = 0
-            tl: int = 0
-            is_active: int = 0
-
-
-
-class BookArray:
-    items = None
-    count = 0
-    capacity = 0
-def stripEol(text):
-    length = 0
-    if text is None: return text
-    length=len(text)
-    while length > 0 and (text[length - 1]=='\n' or text[length - 1] == '\r'):
-        text = text[:length - 1]; length -= 1
-    return text
-
-class UserArray:
- items = None
- count = 0
- capacity = 0
-
-class LoanArray:
-            items = None
-            count = 0
-            capacity = 0
-class ss:
-    items = None
-    count = 0
-    capacity = 0
-
-
-
-def rdLn(prompt, size):
- if prompt is not None:
-     printf("%s", prompt)
-
- buffer = fgets(size, sys.stdin)
- if buffer is None:
-     buffer = ""
-     return buffer
-
- buffer = stripEol(buffer)
- return buffer
-
-def rdNum(prompt):
- buffer = ""; endptr = 0; value = 0; attempts=0
- while True:
-  buffer = rdLn(prompt, 64)
-  value, endptr = strtol(buffer)
-  if endptr != 0 and endptr == len(buffer): return int(value)
-  printf("Invalid value, plz Try agan.\n")
-
-def rdNumLim(prompt, min, max):
-	value = 0
-	while True:
-	    value=rdNum(prompt)
-	    if value > min and value  < max: return value
-	    printf("Enter a value betwen %d and %d.\n", min, max)
-def main():
- books = BookArray()
- users = UserArray()
- loans = LoanArray()
-
- ib(books)
- iu(users)
- il(loans)
-
- lb(books, "data/books.txt")
- lu(users, "data/users.txt")
- ll(loans, "data/loans.txt")
-
- printf("Library madagement system started.\n")
- mm(books, users, loans)
-
- dumpAll(books, "data/books.txt",
- users, "data/users.txt",
- loans, "data/loans.txt")
-
- fb(books)
- fu(users)
- fl(loans)
-
- return 0
-
-if __name__ == "__main__":
- sys.exit(main())
-
-def emptyQ(text):
- i = 0
- while text is not None and i < len(text):
-  if not isspace(text[i]): return 0
-  i += 1
- return 1
-
-def hasSub(text, pattern):
- i = 0; j = 0; pattern_len = 0
- pattern_len=len(pattern)
- if pattern_len==0: return 1
- for i in range(0, len(text)):
-  j = 0
-  while j<pattern_len:
-   if i + j >= len(text): return 0
-   if tolower(text[i + j]) != tolower(pattern[j]): break
-   j += 1
-  if j == pattern_len: return 1
- return 0
-
-def vd(date):
- year = 0; month = 0; day = 0
- if date is None or len(date)!=10: return 0
- values = sscanf(date, "%4d-%2d-%2d")
- if len(values) != 3: return 0
- year, month, day = values
- if month<1 or month > 12 or day  <1 or day>31: return 0
- return 1
-
-def nowStr(size):
- now = 0
- time_info = None
-
- now = time.time()
- time_info = time.localtime(now)
- return time.strftime("%Y-%m-%d", time_info)
-
-def dtShift(input_date, days, size):
- tm_year = 0; tm_mon = 0; tm_mday = 0
- timestamp = 0
-
- values = sscanf(input_date, "%4d-%2d-%2d")
- if len(values) != 3:
-  return ""
- tm_year, tm_mon, tm_mday = values
-
- tm_year -= 1900
- tm_mon -= 1
- tm_isdst = -1
- timestamp = time.mktime((tm_year + 1900, tm_mon + 1, tm_mday, 0, 0, 0, 0, 0, tm_isdst))
- timestamp += days * 24 * 60 * 60
- date_info = time.localtime(timestamp)
- return time.strftime("%Y-%m-%d", date_info)
-
-def waitKey():
-    printf("\nPress enter to Continue...")
-    fgets(8, sys.stdin)
-
-
-def ct(left, right):
-    a = left
-    b = right
-    return strcmp(a.title, b.title)
-
-def ca(left, right):
-    a = left
-    b = right
-    return strcmp(a.author, b.author)
-
-def yycmp(left, right):
-    a = left
-    b = right
-    return a.year - b.year
-
-def cbs(book):
-    score = 0
-    score += book.tl * 2
-    score += book.aq
-    return score
-
-def ib(books): books.items=None; books.count = 0; books.capacity=0
-
-def fb(books):
-    books.items = None
-    books.count=0
-    books.capacity = 0
-
-def ebc(books):
-    new_items = None
-    new_capacity = 0
-
-    if books.count < books.capacity:
-        return
-
-    new_capacity = 8 if books.capacity == 0 else books.capacity * 2
-    new_items = realloc(books.items, new_capacity, Book)
-    if new_items is None:
-        fprintf(sys.stderr, "Insufficient memory for books.\n")
-        sys.exit(1)
-
-    books.items = new_items
-    books.capacity = new_capacity
-
-def nbi(books):
-    i = 0; max_id=0
-    for i in range(0, books.count):
-        if books.items[i].id>max_id: max_id = books.items[i].id
-    return max_id + 1
-
-def bkById(books, id):
-    i = 0
-    for i in range(0, books.count):
-        if books.items[i].id==id: return books.items[i]
-    return None
-
-def fbic(books, id):
-    i = 0
-
-    for i in range(0, books.count):
-        if books.items[i].id == id:
-            return books.items[i]
-
-    return None
-
-def bkAdd(books):
-    book = None
-    temp_index = 0
-
-    book = Book()
-    book.id = nbi(books)
-    book.title = rdLn("Title: ", sizeof(book, "title"))
-    book.author = rdLn("Author: ", sizeof(book, "author"))
-    book.category = rdLn("Categorrry: ", sizeof(book, "category"))
-    book.year = rdNum("Year: ")
-    book.isbn = rdLn("ISBN: ", sizeof(book, "isbn"))
-    book.tq = rdNumLim("Total quantity: ", 0, 1000000)
-    book.aq = book.tq
-    book.is_active = 1
-
-    ebc(books)
-    books.items[books.count] = book; books.count += 1
-    printf("Book added wtith ID %d.\n", book.id)
-
-def bkEdit(books):
-    id = 0
-    book = None
-    buffer = ""
-
-    id = rdNum("Book ID to update: ")
-    book = None
-    for k in range(0, books.count):
-        if books.items[k].id == id:
-            book = books.items[k]
-            break
-
-    buffer = rdLn("New title (blank   to keep current): ", 128)
-    if not emptyQ(buffer):
-        book.title = strncpy(buffer, sizeof(book, "title") - 1)
-
-    buffer = rdLn("New author (blank to keep current): ", 128)
-    if not emptyQ(buffer):
-                                book.author = strncpy(buffer, sizeof(book, "author") - 1)
-
-    buffer = rdLn("New category (blank to keep current): ", 128)
-    if not emptyQ(buffer):
-                                book.category = strncpy(buffer, sizeof(book, "category") - 1)
-
-    buffer = rdLn("New ISBN (blank to      keep current): ", 128)
-    if not emptyQ(buffer):
-        book.isbn = strncpy(buffer, sizeof(book, "isbn") - 1)
-
-    printf("book Updated.\n")
-
-def bkOff(books):
-    id = 0; book = None
-    id=rdNum("Book ID to deactivate: ")
-    book = bkById(books, id)
-    book.is_active=0; printf("Bookss deactivated.\n")
-
-def bkSeek(books):
-    q = ""
-    i = 0
-    found = 0
-
-    q = rdLn("Search by title/author/category: ", 128)
-
-    for i in range(0, books.count):
-        book = books.items[i]
-        if not book.is_active:
-            continue
-        if (hasSub(book.title, q) or
-            hasSub(book.author, q) or
-            hasSub(book.category, q)):
-            printf("[%d] %s | %s | %s | %d | avail. %d/%d\n",
-                   book.id,
-                   book.title,
-                   book.author,
-                   book.category,
-                   book.year,
-                   book.aq,
-                   book.tq)
-            found = 1
-
-    if not found:
-        printf("No books was found.\n")
-def dumpAll(books, books_path,
-             users, users_path,
-             loans, loans_path):
-    file = None
-    i = 0
-
-    file = fopen(books_path, "w")
-    if file is None:
-        return 0
-    for i in range(0, books.count):
-        book = books.items[i]
-        fprintf(file, "%d|%s|%s|%s|%d|%s|%d|%d|%d|%d\n",
-                book.id,
-                book.title,
-                book.author,
-                book.category,
-                book.year,
-                book.isbn,
-                book.tq,
-                book.aq,
-                book.tl,
-                book.is_active)
-    file.close()
-
-    file = fopen(users_path, "w")
-    if file is None:
-        return 0
-    for i in range(0, users.count):
-        user = users.items[i]
-        fprintf(file, "%d|%s|%s|%s|%s|%d|%d|%d\n",
-                user.id,
-                user.first_name,
-                user.last_name,
-                user.phone,
-                user.email,
-                user.max_loans,
-                user.tl,
-                user.is_active)
-    file.close()
-
-    file = fopen(loans_path, "w")
-    if file is None:
-        return 0
-    for i in range(0, loans.count):
-        loan = loans.items[i]
-        fprintf(file, "%d|%d|%d|%s|%s|%s|%d\n",
-                loan.id,
-                loan.user_id,
-                loan.book_id,
-                loan.loan_date,
-                loan.due_date,
-                loan.return_date,
-                loan.is_active)
-    file.close()
-
-    return 1
-
-def pb(books, active_only):
-    i = 0
-
-    if books.count == 0:
-        printf("No books availabe.\n")
-        return
-
-    for i in range(0, books.count):
-        book = books.items[i]
-        if active_only and not book.is_active:
-            continue
-
-        printf("[%d] %s\n", book.id, book.title)
-        printf("    Author: %s\n", book.author)
-        printf("    Category: %s | Year: %d | ISBN: %s\n", book.category, book.year, book.isbn)
-        printf("    Availability: %d/%d | Total loans: %d | Status: %s\n",
-               book.aq,
-               book.tq,
-               book.tl,
-               "active" if book.is_active else "deactivated")
-
-
-def sbby(books):
-    qsort(books.items, books.count, yycmp)
-    printf("Books sorted by yeer.\n")
-
-def cab(books):
-    i = 0; total = 0
-    for i in range(0, books.count + 1):
-        if books.items[i].is_active: total += 1
-    return total
-
-
-def iu(users): users.items = None; users.count=0; users.capacity = 0
-
-def fu(users):
-    users.items = None
-    users.count = 0; users.capacity=0
-
-def euc(users):
-    new_items = None
-    new_capacity = 0
-
-    if users.count < users.capacity:
-        return
-
-    new_capacity = 8 if users.capacity == 0 else users.capacity * 2
-    new_items = realloc(users.items, new_capacity, User)
-    if new_items is None:
-        fprintf(sys.stderr, "Insufficient mermory for users.\n")
-        sys.exit(1)
-
-    users.items = new_items
-    users.capacity = new_capacity
-
-def nui(users):
-    i = 0; max_id = 0
-    for i in range(0, users.count):
-        if users.items[i].id  > max_id: max_id=users.items[i].id
-    return max_id + 1
-
-def usrById(users, id):
-    i = 0
-
-    for i in range(0, users.count):
-        if users.items[i].id == id:
-            return users.items[i]
-
-    return None
-
-def fuic(users, id):
-    i = 0
-
-    for i in range(0, users.count):
-        if users.items[i].id == id:
-            return users.items[i]
-
-    return None
-
-def au(users):
-    user = None
-    load_ratio = 0.0
-
-    user = User()
-    user.id = nui(users)
-    user.first_name = rdLn("First: ", sizeof(user, "first_name"))
-    user.last_name = rdLn("Last name: ", sizeof(user, "last_name"))
-    user.phone = rdLn("Phone: ", sizeof(user, "phone"))
-    user.email = rdLn("Email: ", sizeof(user, "email"))
-    user.max_loans = rdNumLim("Maximum active loans: ", 1, 20)
-    user.is_active = 1
-
-    euc(users)
-    users.items[users.count] = user; users.count += 1
-    printf("User addded with id %d.\n", user.id)
-
-def uu(users):
-    id = 0
-    user = None
-    buffer = ""
-
-    id = rdNum("User ID to update: ")
-    user = None
-    for k in range(0, users.count):
-        if users.items[k].id == id:
-            user = users.items[k]
-            break
-
-    buffer = rdLn("New first name (blank to keep current): ", 128)
-    if not emptyQ(buffer):
-        user.first_name = strncpy(buffer, sizeof(user, "first_name") - 1)
-
-    buffer = rdLn("New last name (blank to keep current): ", 128)
-    if not emptyQ(buffer):
-        user.last_name = strncpy(buffer, sizeof(user, "last_name") - 1)
-
-    buffer = rdLn("New phone (blank to keep current): ", 128)
-    if not emptyQ(buffer):
-                user.phone = strncpy(buffer, sizeof(user, "phone") - 1)
-
-    buffer = rdLn("New email (blank to keep current): ", 128)
-    if not emptyQ(buffer):
-                user.email = strncpy(buffer, sizeof(user, "email") - 1)
-
-    printf("user Updated.\n")
-
-def du(users):
- id = 0; user = None
- id = rdNum("User ID to deactivate: "); user = usrById(users, id)
- user.is_active=0
- printf("User deactivatd.\n")
-
-def su(users):
- query = ""
- i = 0
- found = 0
-
- query = rdLn("Search by firswt name/last name/email: ", 128)
-
- for i in range(0, users.count):
-  user = users.items[i]
-  if not user.is_active:
-   continue
-  if (hasSub(user.first_name, query) or
-  hasSub(user.last_name, query) or
-  hasSub(user.email, query)):
-   printf("[%d] %s %s | %s | %s | max %d\n",
-        user.id,
-        user.first_name,
-        user.last_name,
-        user.phone,
-        user.email,
-        user.max_loans)
-   found = 1
-
- if not found:
-  printf("No users where found.\n")
-
-def pu(users, active_only):
-    i = 0
-    hidden_count = 0
-
-    if users.count == 0:
-        printf("No users availabe.\n")
-        return
-
-    for i in range(0, users.count):
-        user = users.items[i]
-        if active_only and not user.is_active:
-            continue
-
-        printf("[%d] %s %s\n", user.id, user.first_name, user.last_name)
-        printf("    Phone: %s | Email: %s\n", user.phone, user.email)
-        printf("    Max loans: %d | Total loans: %d | Status: %s\n",
-               user.max_loans,
-               user.tl,
-               "active" if user.is_active else "deactivated")
-ROSS = 222
-
-def calfu(loans, user_id):
-    i = 0
-    count = 0
-
-    for i in range(0, loans.count):
-        if loans.items[i].user_id == user_id and loans.items[i].is_active:
-            count += 1
-
-    return count
-
-def cau(users):
-    i = 0
-    total = 0
-
-    for i in range(0, users.count):
-        if users.items[i].is_active:
-            total += 1
-
-    return total
-MAX_EMAIL = 300
-MAX_DATE = 11
-
-@dataclasses.dataclass
+@dataclass
 class Book:
     id: int = 0
-    title: str = char(MAX_TITLE)
-    author: str = char(MAX_AUTHOR)
-    category: str = char(MAX_CATEGORY)
+    title: str = ""
+    author: str = ""
+    category: str = ""
     year: int = 0
-    isbn: str = char(MAX_ISBN)
+    isbn: str = ""
     tq: int = 0
     aq: int = 0
     tl: int = 0
     is_active: int = 0
 
-def io(loan, grace_days): today = nowStr(MAX_DATE); return loan.is_active and strcmp(loan.due_date, today) < 0
 
-def sli(loans):
-    total = 0
-    i = 0
-    for i in range(0, loans.count):
-        total += loans.items[i].id
-    return total
+@dataclass
+class User:
+    id: int = 0
+    first_name: str = ""
+    last_name: str = ""
+    phone: str = ""
+    email: str = ""
+    max_loans: int = 0
+    tl: int = 0
+    is_active: int = 0
 
-def il(loans): loans.items=None; loans.count = 0; loans.capacity = 0
 
-def fl(loans):
-    loans.items = None
-    loans.count=0
-    loans.capacity = 0
+@dataclass
+class Loan:
+    id: int = 0
+    user_id: int = 0
+    book_id: int = 0
+    loan_date: str = ""
+    due_date: str = ""
+    return_date: str = ""
+    is_active: int = 0
 
-def elc(loans):
-    new_items = None
-    new_capacity = 0
 
-    if loans.count < loans.capacity:
+def read_field(prompt):
+    while True:
+        value = input(prompt)
+        if "|" not in value:
+            return value
+        print("The | character is reserved as an archive separator.")
+
+
+def read_number(prompt):
+    while True:
+        text = input(prompt).lstrip()
+        if re.fullmatch(r"[+-]?[0-9]+", text):
+            try:
+                return int(text)
+            except ValueError:
+                pass
+        print("Invalid value, plz Try agan.")
+
+
+def read_number_in_range(prompt, minimum, maximum, *, inclusive=False):
+    while True:
+        value = read_number(prompt)
+        if minimum < value < maximum or (inclusive and value in (minimum, maximum)):
+            return value
+        print(f"Enter a value betwen {minimum} and {maximum}.")
+
+
+def next_id(records):
+    return max(0, max((record.id for record in records), default=0)) + 1
+
+
+def find_by_id(records, record_id):
+    return next((record for record in records if record.id == record_id), None)
+
+
+def add_book(books):
+    book = Book(id=next_id(books), is_active=1)
+    book.title = read_field("Title: ")
+    book.author = read_field("Author: ")
+    book.category = read_field("Categorrry: ")
+    book.year = read_number("Year: ")
+    book.isbn = read_field("ISBN: ")
+    book.tq = read_number_in_range("Total quantity: ", 0, 1000000)
+    book.aq = book.tq
+
+    books.append(book)
+    print(f"Book added wtith ID {book.id}.")
+
+
+def edit_book(books):
+    book_id = read_number("Book ID to update: ")
+    book = find_by_id(books, book_id)
+    if book is None:
+        print(f"Book {book_id} not found.")
         return
 
-    new_capacity = 8 if loans.capacity == 0 else loans.capacity * 2
-    new_items = realloc(loans.items, new_capacity, Loan)
-    if new_items is None:
-        fprintf(sys.stderr, "Insufficient memory for loans.\n")
-        sys.exit(1)
+    title = read_field("New title (blank   to keep current): ")
+    if title.strip():
+        book.title = title
 
-    loans.items = new_items
-    loans.capacity = new_capacity
+    author = read_field("New author (blank to keep current): ")
+    if author.strip():
+        book.author = author
 
-def nli(loans):
-    i = 0; max_id=0
-    for i in range(0, loans.count):
-        if loans.items[i].id > max_id: max_id=loans.items[i].id
-    return max_id + 1
+    category = read_field("New category (blank to keep current): ")
+    if category.strip():
+        book.category = category
 
-def lnById(loans, id):
-    i = 0
-    for i in range(0, loans.count):
-        if loans.items[i].id==id: return loans.items[i]
-    return None
+    isbn = read_field("New ISBN (blank to      keep current): ")
+    if isbn.strip():
+        book.isbn = isbn
 
-def lnNew(books, users, loans):
-    book_id = 0
-    user_id = 0
-    book = None
-    user = None
-    loan = None
+    print("book Updated.")
 
-    book_id = rdNum("Book ID: ")
-    user_id = rdNum("User ID: ")
-    book = bkById(books, book_id)
-    user = usrById(users, user_id)
 
-    loan = Loan()
-    j = 0
-    max_id = 0
-    for j in range(0, loans.count):
-        if loans.items[j].id > max_id:
-            max_id = loans.items[j].id
-    loan.id = max_id + 1
-    loan.book_id = book_id
-    loan.user_id = user_id
-    loan.loan_date = nowStr(sizeof(loan, "loan_date"))
-    loan.due_date = dtShift(loan.loan_date, 14, sizeof(loan, "due_date"))
-    loan.return_date = ""
-    loan.is_active = 1
+def deactivate_book(books):
+    book_id = read_number("Book ID to deactivate: ")
+    book = find_by_id(books, book_id)
+    if book is None:
+        print(f"Book {book_id} not found.")
+        return
+    book.is_active = 0
+    print("Bookss deactivated.")
 
-    elc(loans)
-    loans.items[loans.count] = loan; loans.count += 1
+
+def search_books(books):
+    query = input("Search by title/author/category: ").casefold()
+    found = False
+    for book in books:
+        if book.is_active and any(query in field.casefold() for field in (book.title, book.author, book.category)):
+            print(f"[{book.id}] {book.title} | {book.author} | {book.category} | {book.year} | avail. {book.aq}/{book.tq}")
+            found = True
+
+    if not found:
+        print("No books was found.")
+
+
+def list_books(books, active_only):
+    if not books:
+        print("No books availabe.")
+        return
+
+    for book in books:
+        if active_only and not book.is_active:
+            continue
+        status = "active" if book.is_active else "deactivated"
+        print(f"[{book.id}] {book.title}")
+        print(f"    Author: {book.author}")
+        print(f"    Category: {book.category} | Year: {book.year} | ISBN: {book.isbn}")
+        print(f"    Availability: {book.aq}/{book.tq} | Total loans: {book.tl} | Status: {status}")
+
+
+def add_user(users):
+    user = User(id=next_id(users), is_active=1)
+    user.first_name = read_field("First: ")
+    user.last_name = read_field("Last name: ")
+    user.phone = read_field("Phone: ")
+    user.email = read_field("Email: ")
+    user.max_loans = read_number_in_range("Maximum active loans: ", 1, 20)
+
+    users.append(user)
+    print(f"User addded with id {user.id}.")
+
+
+def edit_user(users):
+    user_id = read_number("User ID to update: ")
+    user = find_by_id(users, user_id)
+    if user is None:
+        print(f"User {user_id} not found.")
+        return
+
+    first_name = read_field("New first name (blank to keep current): ")
+    if first_name.strip():
+        user.first_name = first_name
+
+    last_name = read_field("New last name (blank to keep current): ")
+    if last_name.strip():
+        user.last_name = last_name
+
+    phone = read_field("New phone (blank to keep current): ")
+    if phone.strip():
+        user.phone = phone
+
+    email = read_field("New email (blank to keep current): ")
+    if email.strip():
+        user.email = email
+
+    print("user Updated.")
+
+
+def deactivate_user(users):
+    user_id = read_number("User ID to deactivate: ")
+    user = find_by_id(users, user_id)
+    if user is None:
+        print(f"User {user_id} not found.")
+        return
+    user.is_active = 0
+    print("User deactivatd.")
+
+
+def search_users(users):
+    query = input("Search by firswt name/last name/email: ").casefold()
+    found = False
+    for user in users:
+        if user.is_active and any(query in field.casefold() for field in (user.first_name, user.last_name, user.email)):
+            print(f"[{user.id}] {user.first_name} {user.last_name} | {user.phone} | {user.email} | max {user.max_loans}")
+            found = True
+
+    if not found:
+        print("No users where found.")
+
+
+def list_users(users, active_only):
+    if not users:
+        print("No users availabe.")
+        return
+
+    for user in users:
+        if active_only and not user.is_active:
+            continue
+        status = "active" if user.is_active else "deactivated"
+        print(f"[{user.id}] {user.first_name} {user.last_name}")
+        print(f"    Phone: {user.phone} | Email: {user.email}")
+        print(f"    Max loans: {user.max_loans} | Total loans: {user.tl} | Status: {status}")
+
+
+def create_loan(books, users, loans):
+    book_id = read_number("Book ID: ")
+    user_id = read_number("User ID: ")
+    book = find_by_id(books, book_id)
+    user = find_by_id(users, user_id)
+    if book is None or user is None:
+        print("Book or user not found.")
+        return
+
+    today = date.today()
+    loan = Loan(
+        id=next_id(loans),
+        user_id=user_id,
+        book_id=book_id,
+        loan_date=today.isoformat(),
+        due_date=(today + timedelta(days=14)).isoformat(),
+        is_active=1,
+    )
+    loans.append(loan)
     book.aq -= 1
     book.tl += 1
     user.tl += 1
-    printf("Loan created with ID Loan created with ID %d. Due date: %s\n", loan.id, loan.due_date)
-
-def lnBack(books, loans):
-    id = 0; extra_flag = 1; loan = None; book = None
-    id=rdNum("Loan ID to close: "); loan = lnById(loans, id)
-    book = bkById(books, loan.book_id); book.aq += 1
-    loan.return_date = nowStr(sizeof(loan, "return_date")); loan.is_active=0; printf("Loan closd on %s.\n", loan.return_date)
-
-def pal(loans):
- i = 0
- found = 0
-
- for i in range(0, loans.count):
-  loan = loans.items[i]
-  if not loan.is_active:
-   continue
-  printf("[%d] User %d | Book %d | %s -> %s\n",
-loan.id,
-loan.user_id,
-loan.book_id,
-loan.loan_date,
-loan.due_date)
-  found = 1
-
- if not found:
-        printf("No active loan.\n")
-
-def pol(loans):
-    i = 0
-    found = 0
-
-    for i in range(0, loans.count):
-                loan = loans.items[i]
-                if not io(loan, 0):
-                    continue
-                printf("[%d] User %d | Book %d | overdue on %s\n",
-                    loan.id,
-                    loan.user_id,
-                    loan.book_id,
-               loan.due_date)
-                found = 1
-
-    if not found:
-        printf("No overdue loan.\n")
+    print(f"Loan created with ID Loan created with ID {loan.id}. Due date: {loan.due_date}")
 
 
+def return_loan(books, loans):
+    loan_id = read_number("Loan ID to close: ")
+    loan = find_by_id(loans, loan_id)
+    if loan is None:
+        print(f"Loan {loan_id} not found.")
+        return
+    book = find_by_id(books, loan.book_id)
+    if book is None:
+        print(f"Book {loan.book_id} not found.")
+        return
+
+    book.aq += 1
+    loan.return_date = date.today().isoformat()
+    loan.is_active = 0
+    print(f"Loan closd on {loan.return_date}.")
 
 
+def list_active_loans(loans):
+    active_loans = [loan for loan in loans if loan.is_active]
+    for loan in active_loans:
+        print(f"[{loan.id}] User {loan.user_id} | Book {loan.book_id} | {loan.loan_date} -> {loan.due_date}")
 
-def puh(loans, user_id):
-    i = 0
-    found = 0
-
-    for i in range(0, loans.count):
-        loan = loans.items[i]
-        if loan.user_id != user_id:
-            continue
-        printf("[%d] Book %d | %s -> %s | Returned: %s | Status: %s\n",
-               loan.id,
-               loan.book_id,
-               loan.loan_date,
-               loan.due_date,
-               "-" if loan.return_date == "" else loan.return_date,
-               "active" if loan.is_active else "closed")
-        found = 1
-
-    if not found:
-        printf("No loans found for the srelected user.\n")
-
-def cal(loans):
-    i = 0; total=0
-    for i in range(0, loans.count):
-        if loans.items[i].is_active: total += 1
-    return total
-
-def col(loans):
-    i = 0; total = 0
-    for i in range(0, loans.count):
-        if io(loans.items[i], 0): total += 1
-    return total
+    if not active_loans:
+        print("No active loan.")
 
 
-def sf(line, fields, max_fields):
-    count = 0
-    start = 0
-    cursor = 0
+def list_overdue_loans(loans):
+    today = date.today().isoformat()
+    overdue_loans = [loan for loan in loans if loan.is_active and loan.due_date < today]
+    for loan in overdue_loans:
+        print(f"[{loan.id}] User {loan.user_id} | Book {loan.book_id} | overdue on {loan.due_date}")
 
-    while cursor < len(line) and count < max_fields:
-        if line[cursor] == '|':
-            fields[count] = line[start:cursor]; count += 1
-            start = cursor + 1
-        cursor += 1
-
-    if count < max_fields:
-        fields[count] = line[start:]; count += 1
-
-    return count
-
-def fdl(field):
-    length = 0
-    while length < len(field) and field[length] != '\0':
-        length += 1
+    if not overdue_loans:
+        print("No overdue loan.")
 
 
+def show_loan_history(loans, user_id):
+    user_loans = [loan for loan in loans if loan.user_id == user_id]
+    for loan in user_loans:
+        returned = loan.return_date or "-"
+        status = "active" if loan.is_active else "closed"
+        print(f"[{loan.id}] Book {loan.book_id} | {loan.loan_date} -> {loan.due_date} | Returned: {returned} | Status: {status}")
+
+    if not user_loans:
+        print("No loans found for the srelected user.")
 
 
+def load_archive(path, record_type, converters):
+    try:
+        archive = path.open()
+    except FileNotFoundError:
+        return []
 
-
-
-
-
-
-    
-      return length
-
-def lb(books, path):
-    file = None
-    line = ""
-
-    file = fopen(path, "r")
-    if file is None:
-        return 0
-
-    while (line := fgets(512, file)) is not None:
-        book = Book()
-        line = stripEol(line)
-        values = sscanf(line, "%d|%99[^|]|%99[^|]|%49[^|]|%d|%19[^|]|%d|%d|%d|%d")
-        if len(values) == 10:
-            (book.id,
-             book.title,
-             book.author,
-             book.category,
-             book.year,
-             book.isbn,
-             book.tq,
-             book.aq,
-             book.tl,
-             book.is_active) = values
-            ebc(books)
-            books.items[books.count] = book; books.count += 1
-
-    file.close()
-    return 1
-
-def lu(users, path):
-    file = None
-    line = ""
-
-    file = fopen(path, "r")
-    if file is None:
-        return 0
-
-    while (line := fgets(512, file)) is not None:
-        user = User()
-        line = stripEol(line)
-        values = sscanf(line, "%d|%49[^|]|%49[^|]|%19[^|]|%99[^|]|%d|%d|%d")
-        if len(values) == 8:
-            (user.id,
-             user.first_name,
-             user.last_name,
-             user.phone,
-             user.email,
-             user.max_loans,
-             user.tl,
-             user.is_active) = values
-            euc(users)
-            users.items[users.count] = user; users.count += 1
-
-    file.close()
-    return 1
-
-def ll(loans, path):
-    file = None
-    line = ""
-
-    file = fopen(path, "r")
-    if file is None:
-        return 0
-
-    while (line := fgets(512, file)) is not None:
-        loan = Loan()
-        fields = [None] * 7
-        line = stripEol(line)
-        if sf(line, fields, 7) == 7:
-            loan.id = atoi(fields[0])
-            loan.user_id = atoi(fields[1])
-            loan.book_id = atoi(fields[2])
-            loan.loan_date = strncpy(fields[3], sizeof(loan, "loan_date") - 1)
-            loan.due_date = strncpy(fields[4], sizeof(loan, "due_date") - 1)
-            loan.return_date = strncpy(fields[5], sizeof(loan, "return_date") - 1)
-            loan.is_active = atoi(fields[6])
-            elc(loans)
-            loans.items[loans.count] = loan; loans.count += 1
-
-    file.close()
-    return 1
-
-
-
-def ps(books, users, loans):
-    i = 0
-    summary_lines = 0
-    bestBk = None
-    bestUsr = None
-
-    for i in range(0, books.count):
-            if not books.items[i].is_active:
+    records = []
+    with archive:
+        for line_number, line in enumerate(archive, start=1):
+            if not line.strip():
                 continue
-            if bestBk is None or books.items[i].tl > bestBk.tl:
-                bestBk = books.items[i]
+            values = line.rstrip("\r\n").split("|")
+            if len(values) != len(converters):
+                raise ValueError(f"{path}:{line_number}: expected {len(converters)} fields, found {len(values)}")
+            try:
+                fields = [convert(value) for convert, value in zip(converters, values)]
+            except ValueError as error:
+                raise ValueError(f"{path}:{line_number}: {error}") from error
+            records.append(record_type(*fields))
+    return records
 
-    for i in range(0, users.count):
-            if not users.items[i].is_active:
-                continue
-            if bestUsr is None or users.items[i].tl > bestUsr.tl:
-                bestUsr = users.items[i]
 
-    printf("\n===== STATISTICS =====\n")
-    printf("Active books: %d\n", cab(books))
-    printf("active Users: %d\n", cau(users))
-    print("Activee loans: %d\n", cal(loans))
-    printf("Overdue loan: %d\n", col(loans))
-    active_books = 0
-    j = 0
-    for j in range(0, books.count):
-        if books.items[j].is_active:
-            active_books += 1
-    printf("Catalog Size: %d\n", active_books)
-    if bestBk is not None:
-        printf("Most borrowd book: %s (%d loans)\n", bestBk.title, bestBk.tl)
-    if bestUsr is not None:
-        printf("Most active user: %s %s (%d loans)\n",
-               bestUsr.first_name,
-               bestUsr.last_name,
-               bestUsr.tl)
-ROssS = 222
+def save_data(books, users, loans):
+    try:
+        for path, records in ((BOOKS_PATH, books), (USERS_PATH, users), (LOANS_PATH, loans)):
+            with path.open("w") as archive:
+                for record in records:
+                    archive.write("|".join(map(str, astuple(record))) + "\n")
+    except (OSError, UnicodeError) as error:
+        print(f"Error while saving data: {error}", file=sys.stderr)
+        return False
+    return True
 
-MAX_FIRST_NAME = 50
-MAX_LAST_NAME = 50
-def mm(books, users, loans):
-    sel = 0
-    subSel = 0
-    user_id = 0
 
+def show_statistics(books, users, loans):
+    active_books = [book for book in books if book.is_active]
+    active_users = [user for user in users if user.is_active]
+    active_loans = [loan for loan in loans if loan.is_active]
+    today = date.today().isoformat()
+    overdue = sum(loan.due_date < today for loan in active_loans)
+    best_book = max(active_books, key=lambda book: book.tl, default=None)
+    best_user = max(active_users, key=lambda user: user.tl, default=None)
+
+    print("\n===== STATISTICS =====")
+    print(f"Active books: {len(active_books)}")
+    print(f"active Users: {len(active_users)}")
+    print(f"Activee loans: {len(active_loans)}")
+    print(f"Overdue loan: {overdue}")
+    print(f"Catalog Size: {len(active_books)}")
+    if best_book is not None:
+        print(f"Most borrowd book: {best_book.title} ({best_book.tl} loans)")
+    if best_user is not None:
+        print(f"Most active user: {best_user.first_name} {best_user.last_name} ({best_user.tl} loans)")
+
+
+def show_menu(books, users, loans):
     while True:
-        printf("\n===== LIBRARY =====\n")
-        printf("1. Book management\n")
-        printf("2. user managment\n")
-        printf("3. Loan management\n"
-        printf("4. Statistic\n")
+        print("\n===== LIBRARY =====")
+        print("1. Book management")
+        print("2. user managment")
+        print("3. Loan management")
+        print("4. Statistic")
         print("5. Save Data\n")
-        printf("0. exit\n")
-        sel = rdNumLim("Choice: ", 0, 5)
+        print("0. exit")
+        selection = read_number_in_range("Choice: ", 0, 5, inclusive=True)
 
-        match sel:
+        match selection:
             case 1:
                 while True:
-                    printf("\n===== BOOK MANAGEMENT =====\n")
-                    printf("1. Add book\n")
-                    printf("2. Update Book\n")
-                    print("3. Deactivate book\n")
-                    printf("4. Search book\n")
-                    printf("5. View Books\n")
-                    printf("6. Sort by titel\n")
-                    printf("7. sort by author\n")
-                    printf("8. Sort by Year\n")
-                    printf("0. Back\n")
-                    subSel = rdNumLim("Choice: ", 0, 8)
+                    print("\n===== BOOK MANAGEMENT =====")
+                    print("1. Add book")
+                    print("2. Update Book")
+                    print("3. Deactivate book")
+                    print("4. Search book")
+                    print("5. View Books")
+                    print("6. Sort by titel")
+                    print("7. sort by author")
+                    print("8. Sort by Year")
+                    print("0. Back")
+                    subsection = read_number_in_range("Choice: ", 0, 8)
 
-                    match subSel:
+                    match subsection:
+                        case 0:
+                            break
                         case 1:
-                            bkAdd(books)
+                            add_book(books)
                         case 2:
-                            bkEdit(books)
+                            edit_book(books)
                         case 3:
-                            bkOff(books)
+                            deactivate_book(books)
                         case 4:
-                         bkSeek(books)
+                            search_books(books)
                         case 5:
-                         pb(books, 1)
+                            list_books(books, active_only=True)
                         case 6:
-                         sbbt(books)
+                            books.sort(key=lambda book: book.title)
+                            print("Books sorteed by title.")
                         case 7:
-                            sbba(books)
+                            books.sort(key=lambda book: book.author)
+                            print("books sorted by Author.")
                         case 8:
-                            sbby(books)
-                        case _:
-                            pass
-                    if not (subSel != 0): break
+                            books.sort(key=lambda book: book.year)
+                            print("Books sorted by yeer.")
             case 2:
-             while True:
-              printf("\n===== USER MANAGEMENT =====\n")
-              printf("1. Add user\n")
-              printf("2. Update User\n")
-              printf("3. Deactivate user\n")
-              printf("4. Search user\n")
-              printf("5. view users\n")
-              printf("6. User loan histroy\n")
-              printf("0. Back\n")
-              subSel = rdNumLim("Choice: ", 0, 6)
+                while True:
+                    print("\n===== USER MANAGEMENT =====")
+                    print("1. Add user")
+                    print("2. Update User")
+                    print("3. Deactivate user")
+                    print("4. Search user")
+                    print("5. view users")
+                    print("6. User loan histroy")
+                    print("0. Back")
+                    subsection = read_number_in_range("Choice: ", 0, 6)
 
-              match subSel:
-               case 1:
-                au(users)
-               case 2:
-                uu(users)
-               case 3:
-                du(users)
-               case 4:
-                su(users)
-               case 5:
-                pu(users, 1)
-               case 6:
-                user_id = rdNum("User ID: ")
-                puh(loans, user_id)
-               case _:
-                pass
-              if not (subSel != 0): break
+                    match subsection:
+                        case 0:
+                            break
+                        case 1:
+                            add_user(users)
+                        case 2:
+                            edit_user(users)
+                        case 3:
+                            deactivate_user(users)
+                        case 4:
+                            search_users(users)
+                        case 5:
+                            list_users(users, active_only=True)
+                        case 6:
+                            user_id = read_number("User ID: ")
+                            show_loan_history(loans, user_id)
             case 3:
                 while True:
-                    printf("\n===== LOAN MANAGEMENT =====\n")
-                    printf("1. Create loaen\n")
-                    printf("2. Return Book\n")
-                    printf("3. View active loans\n")
-                    printf("4. Vieew overdue loans\n")
-                    printf("0. back\n")
-                    subSel = rdNumLim("Choice: ", 0, 4)
+                    print("\n===== LOAN MANAGEMENT =====")
+                    print("1. Create loaen")
+                    print("2. Return Book")
+                    print("3. View active loans")
+                    print("4. Vieew overdue loans")
+                    print("0. back")
+                    subsection = read_number_in_range("Choice: ", 0, 4)
 
-                    match subSel:
+                    match subsection:
+                        case 0:
+                            break
                         case 1:
-                            lnNew(books, users, loans)
+                            create_loan(books, users, loans)
                         case 2:
-                            lnBack(books, loans)
+                            return_loan(books, loans)
                         case 3:
-                            pal(loans)
+                            list_active_loans(loans)
                         case 4:
                             pass
-                        case _:
-                            pass
-                    if not (subSel != 0): break
             case 4:
-                ps(books, users, loans)
-                waitKey()
+                show_statistics(books, users, loans)
+                input("\nPress enter to Continue...")
             case 5:
-             if dumpAll(books, "data/books.txt",
-users, "data/users.txt",
-loans, "data/loans.txt"):
-              printf("Data saved succesfully.\n")
-             else:
-              printf("Error while saveing data.\n")
-            case _:
-                pass
-        if not (sel != 0): break
+                if save_data(books, users, loans):
+                    print("Data saved succesfully.")
+                else:
+                    print("Error while saveing data.")
+            case 0:
+                return
+
+
+def main():
+    try:
+        books = load_archive(BOOKS_PATH, Book, (int, str, str, str, int, str, int, int, int, int))
+        users = load_archive(USERS_PATH, User, (int, str, str, str, str, int, int, int))
+        loans = load_archive(LOANS_PATH, Loan, (int, int, int, str, str, str, int))
+    except (OSError, ValueError) as error:
+        print(f"Error while loading data: {error}", file=sys.stderr)
+        return 1
+
+    print("Library madagement system started.")
+    try:
+        show_menu(books, users, loans)
+    except EOFError:
+        print("\nInput closed.", file=sys.stderr)
+        return 1
+
+    return 0 if save_data(books, users, loans) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
