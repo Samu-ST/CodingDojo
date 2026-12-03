@@ -67,10 +67,10 @@ def read_number(prompt):
         print("Invalid value, plz Try agan.")
 
 
-def read_number_in_range(prompt, minimum, maximum, *, inclusive=False):
+def read_number_in_range(prompt, minimum, maximum):
     while True:
         value = read_number(prompt)
-        if minimum < value < maximum or (inclusive and value in (minimum, maximum)):
+        if minimum <= value <= maximum:
             return value
         print(f"Enter a value betwen {minimum} and {maximum}.")
 
@@ -90,7 +90,7 @@ def add_book(books):
     book.category = read_field("Categorrry: ")
     book.year = read_number("Year: ")
     book.isbn = read_field("ISBN: ")
-    book.tq = read_number_in_range("Total quantity: ", 0, 1000000)
+    book.tq = read_number_in_range("Total quantity: ", 1, 1000000)
     book.aq = book.tq
 
     books.append(book)
@@ -265,6 +265,9 @@ def return_loan(books, loans):
     if loan is None:
         print(f"Loan {loan_id} not found.")
         return
+    if not loan.is_active:
+        print(f"Loan {loan_id} is already closed.")
+        return
     book = find_by_id(books, loan.book_id)
     if book is None:
         print(f"Book {loan.book_id} not found.")
@@ -370,7 +373,7 @@ def show_menu(books, users, loans):
         print("4. Statistic")
         print("5. Save Data\n")
         print("0. exit")
-        selection = read_number_in_range("Choice: ", 0, 5, inclusive=True)
+        selection = read_number_in_range("Choice: ", 0, 5)
 
         match selection:
             case 1:
