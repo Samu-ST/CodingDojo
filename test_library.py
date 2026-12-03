@@ -129,6 +129,56 @@ class LibraryTests(unittest.TestCase):
         self.interact(app.return_loan, self.books, self.loans, answers=["1"])
         self.assertEqual(2, self.books[0].aq)
 
+    def test_missing_archive_is_empty_but_other_read_errors_are_not_hidden(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "missing.txt"
+            self.assertEqual([], app.load_archive(path, app.Loan, (int,) * 7))
+            with patch.object(Path, "open", side_effect=PermissionError("denied")):
+                with self.assertRaises(PermissionError):
+                    app.load_archive(path, app.Loan, (int,) * 7)
+
+    def test_malformed_archive_aborts_before_any_save(self):
+        for content in (b"bad|line\n", b"\xff\n"):
+            with self.subTest(content=content), tempfile.TemporaryDirectory() as root:
+                with contextlib.chdir(root):
+                    Path("data").mkdir()
+                    Path("data/books.txt").write_bytes(content)
+                    with patch.object(app, "save_data") as save, contextlib.redirect_stderr(io.StringIO()):
+                        self.assertEqual(1, app.main())
+                    save.assert_not_called()
+                    self.assertEqual(content, Path("data/books.txt").read_bytes())
+
+    def test_failed_second_replace_restores_all_original_archives(self):
+        with tempfile.TemporaryDirectory() as root, contextlib.chdir(root):
+            Path("data").mkdir()
+            paths = [Path("data") / name for name in ("books.txt", "users.txt", "loans.txt")]
+            for path in paths:
+                path.write_bytes(b"original\n")
+            original_replace = app.os.replace
+            calls = 0
+
+            def replace(source, target):
+                nonlocal calls
+                calls += 1
+                if calls == 2:
+                    raise PermissionError("simulated failure")
+                return original_replace(source, target)
+
+            with patch.object(app.os, "replace", side_effect=replace), contextlib.redirect_stderr(io.StringIO()):
+                self.assertFalse(app.save_data(self.books, self.users, self.loans))
+            self.assertEqual([b"original\n"] * 3, [path.read_bytes() for path in paths])
+            self.assertEqual([], list(Path("data").glob(".library-save-*")))
+
+    def test_invalid_output_record_does_not_truncate_existing_archives(self):
+        with tempfile.TemporaryDirectory() as root, contextlib.chdir(root):
+            Path("data").mkdir()
+            path = Path("data/books.txt")
+            path.write_bytes(b"original\n")
+            self.books[0].title = "bad|title"
+            with contextlib.redirect_stderr(io.StringIO()):
+                self.assertFalse(app.save_data(self.books, self.users, self.loans))
+            self.assertEqual(b"original\n", path.read_bytes())
+
     def test_cli_round_trip_leaves_original_archives_untouched(self):
         names = ("books.txt", "users.txt", "loans.txt")
         original = {name: (ROOT / "data" / name).read_bytes() for name in names}
